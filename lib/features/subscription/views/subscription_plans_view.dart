@@ -53,7 +53,11 @@ class SubscriptionPlansView extends StatelessWidget {
                       onRetry: controller.loadPlans,
                     ),
                   ),
-                if (controller.wizardStep == 0) _PackageStep(controller: controller),
+                if (controller.wizardStep == 0) ...[
+                  _PackageStep(controller: controller),
+                  const SizedBox(height: 24),
+                  _MembersCard(controller: controller),
+                ],
                 if (controller.wizardStep == 1) _FeatureStep(controller: controller),
                 if (controller.wizardStep == 2) _SeatStep(controller: controller),
               ],
@@ -388,6 +392,73 @@ class _SeatStep extends StatelessWidget {
           onPressed: controller.isSubmitting ? null : controller.subscribeSelected,
         ),
       ],
+    );
+  }
+}
+
+class _MembersCard extends StatefulWidget {
+  const _MembersCard({required this.controller});
+
+  final SubscriptionController controller;
+
+  @override
+  State<_MembersCard> createState() => _MembersCardState();
+}
+
+class _MembersCardState extends State<_MembersCard> {
+  final _email = TextEditingController();
+  String _role = 'monitor';
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxMembers = widget.controller.current?.maxMembers ?? 2;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Workspace members', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.controller.members.length} of $maxMembers seats used',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 12),
+          ...widget.controller.members.map(
+            (member) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('${member['email']} · ${member['role']}'),
+            ),
+          ),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Invite email'),
+          ),
+          const SizedBox(height: 8),
+          DropdownButton<String>(
+            value: _role,
+            items: const [
+              DropdownMenuItem(value: 'admin', child: Text('Admin')),
+              DropdownMenuItem(value: 'monitor', child: Text('Monitor')),
+              DropdownMenuItem(value: 'viewer', child: Text('Viewer')),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _role = value);
+            },
+          ),
+          const SizedBox(height: 8),
+          AppButton(
+            label: 'Invite member',
+            onPressed: () => widget.controller.inviteMember(_email.text.trim(), _role),
+          ),
+        ],
+      ),
     );
   }
 }

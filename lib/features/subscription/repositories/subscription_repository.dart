@@ -116,4 +116,35 @@ class SubscriptionRepository {
     if (result.isLeft) return Left(result.left);
     return Right(result.right);
   }
+
+  Future<Either<List<Map<String, dynamic>>, String>> listMembers() async {
+    final result = await _api.send<Map<String, dynamic>>(
+      url: ApiConstants.workspaceMembers,
+      method: HttpMethod.get,
+      loader: false,
+      resultOverlay: false,
+    );
+    if (result.isLeft) {
+      final rows = (result.left['results'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      return Left(rows);
+    }
+    return Right(result.right);
+  }
+
+  Future<Either<Map<String, dynamic>, String>> inviteMember({
+    required String email,
+    required String role,
+  }) async {
+    final result = await _api.send<Map<String, dynamic>>(
+      url: ApiConstants.workspaceMembers,
+      method: HttpMethod.post,
+      body: {'email': email, 'role': role},
+      loader: true,
+      resultOverlay: true,
+    );
+    if (result.isLeft) return Left(result.left);
+    return Right(result.right);
+  }
 }
