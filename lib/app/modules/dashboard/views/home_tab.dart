@@ -381,6 +381,18 @@ class _DevicePreview extends StatelessWidget {
       if (networkish) {
         return ConnectionErrorState(onRetry: controller.loadDevices);
       }
+      final billingEnded = msg.toLowerCase().contains('trial has ended') ||
+          msg.toLowerCase().contains('package has expired') ||
+          msg.toLowerCase().contains('subscription is inactive');
+      if (billingEnded) {
+        return EmptyState(
+          icon: Icons.lock_clock,
+          title: 'Package ended',
+          message: msg,
+          actionLabel: 'Choose a package',
+          onAction: () => AppNavigator.toNamed(AppRoutes.subscriptions),
+        );
+      }
       final friendly = msg.toLowerCase().contains('tenant membership')
           ? 'No active workspace. Create a workspace, then refresh.'
           : msg;

@@ -27,6 +27,7 @@ class SubscriptionController extends ChangeNotifier {
   int monitoredSeats = 1;
   bool isSubmitting = false;
   int _quoteSeq = 0;
+  List<Map<String, dynamic>> members = <Map<String, dynamic>>[];
 
   void bindAuth(AuthController auth) {
     _auth?.removeListener(_onAuthChanged);
@@ -43,11 +44,13 @@ class SubscriptionController extends ChangeNotifier {
       applyFromUser(_auth?.user);
       loadPlans();
       loadCurrent();
+      loadMembers();
     } else {
       plans = <SubscriptionPlan>[];
       catalogFeatures = <PackageFeature>[];
       current = null;
       needsWorkspace = true;
+      members = <Map<String, dynamic>>[];
       errorMessage = '';
       resetWizard();
       notifyListeners();
@@ -229,6 +232,33 @@ class SubscriptionController extends ChangeNotifier {
       (error) => errorMessage = error,
     );
     notifyListeners();
+  }
+
+  Future<void> loadMembers() async {
+    final result = await _repository.listMembers();
+    result.fold(
+      (rows) => members = rows,
+      (error) => errorMessage = error,
+    );
+    notifyListeners();
+  }
+
+  Future<bool> inviteMember(String email, String role) async {
+    errorMessage = '';
+    notifyListeners();
+    final result = await _repository.inviteMember(email: email, role: role);
+    return result.fold(
+      (_) {
+        unawaited(loadMembers());
+        AppNavigator.snackbar('Member invited', '$email can now open this workspace.');
+        return true;
+      },
+      (error) {
+        errorMessage = error;
+        notifyListeners();
+        return false;
+      },
+    );
   }
 
   Future<bool> subscribeSelected() async {

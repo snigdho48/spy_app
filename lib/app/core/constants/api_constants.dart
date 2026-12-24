@@ -13,6 +13,7 @@ class ApiConstants {
   static const subscriptionQuote = '/subscriptions/quote/';
   static const subscriptionSubscribe = '/subscriptions/subscribe/';
   static const workspaceCreate = '/subscriptions/workspaces/';
+  static const workspaceMembers = '/subscriptions/members/';
 
   /// Returned as [Either.right] when Google sign-up needs an organization name.
   static const tenantRequiredError = 'tenant_required';
