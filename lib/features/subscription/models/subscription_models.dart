@@ -16,6 +16,10 @@ class SubscriptionInfo {
     this.billingInterval = 'month',
     this.trialEndsAt,
     this.trialExpired = false,
+    this.paidUntil,
+    this.paidExpired = false,
+    this.paymentRequired = false,
+    this.pendingPayment,
   });
 
   final String planCode;
@@ -34,6 +38,10 @@ class SubscriptionInfo {
   final String billingInterval;
   final String? trialEndsAt;
   final bool trialExpired;
+  final String? paidUntil;
+  final bool paidExpired;
+  final bool paymentRequired;
+  final PendingPayment? pendingPayment;
 
   factory SubscriptionInfo.fromJson(Map<String, dynamic> json) {
     return SubscriptionInfo(
@@ -58,8 +66,57 @@ class SubscriptionInfo {
       billingInterval: json['billing_interval'] as String? ?? 'month',
       trialEndsAt: json['trial_ends_at'] as String?,
       trialExpired: json['trial_expired'] as bool? ?? false,
+      paidUntil: json['paid_until'] as String?,
+      paidExpired: json['paid_expired'] as bool? ?? false,
+      paymentRequired: json['payment_required'] as bool? ?? false,
+      pendingPayment: json['pending_payment'] is Map<String, dynamic>
+          ? PendingPayment.fromJson(json['pending_payment'] as Map<String, dynamic>)
+          : null,
     );
   }
+}
+
+class PendingPayment {
+  const PendingPayment({
+    required this.id,
+    required this.planCode,
+    required this.monitoredSeats,
+    required this.featureCodes,
+    required this.amountUsd,
+    required this.status,
+  });
+
+  final String id;
+  final String planCode;
+  final int monitoredSeats;
+  final List<String> featureCodes;
+  final double amountUsd;
+  final String status;
+
+  factory PendingPayment.fromJson(Map<String, dynamic> json) {
+    return PendingPayment(
+      id: json['id'] as String? ?? '',
+      planCode: json['plan_code'] as String? ?? '',
+      monitoredSeats: json['monitored_seats'] as int? ?? 1,
+      featureCodes: (json['feature_codes'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      amountUsd: (json['amount_usd'] as num?)?.toDouble() ?? 0,
+      status: json['status'] as String? ?? 'pending',
+    );
+  }
+}
+
+class SubscribeResult {
+  const SubscribeResult({
+    required this.subscription,
+    required this.paymentRequired,
+    this.pendingPayment,
+  });
+
+  final SubscriptionInfo subscription;
+  final bool paymentRequired;
+  final PendingPayment? pendingPayment;
 }
 
 class SubscriptionPlan {

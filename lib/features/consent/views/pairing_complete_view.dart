@@ -53,7 +53,7 @@ class _ContinueFab extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled =
         controller.isPairingCodeValid &&
-        controller.selectedScopes.isNotEmpty &&
+        controller.selectedAllowedCount > 0 &&
         !controller.isLoading;
     return FloatingActionButton.extended(
       heroTag: 'pairing-continue',
@@ -228,7 +228,7 @@ class _ApprovalForm extends StatelessWidget {
             ),
             StatusBadge(
               label:
-                  '${controller.selectedScopes.length}/${controller.availableScopes.length}',
+                  '${controller.selectedAllowedCount}/${controller.availableScopes.length}',
               tone: StatusTone.info,
             ),
           ],

@@ -29,6 +29,7 @@ class PairingController extends ChangeNotifier {
     deviceName = defaultDeviceName;
     deviceNameController = TextEditingController(text: defaultDeviceName);
     _auth.addListener(_onAuthChanged);
+    pruneScopesToPackage();
     unawaited(_resumePendingWatch());
   }
 
@@ -60,8 +61,13 @@ class PairingController extends ChangeNotifier {
 
   List<ConsentScope> get availableScopes {
     final allowed = _auth.user?.subscription?.features ?? const <String>[];
-    if (allowed.isEmpty) return ConsentScope.all;
+    if (allowed.isEmpty) return const <ConsentScope>[];
     return ConsentScope.all.where((scope) => allowed.contains(scope.id)).toList();
+  }
+
+  int get selectedAllowedCount {
+    final allowed = availableScopes.map((scope) => scope.id).toSet();
+    return selectedScopes.where(allowed.contains).length;
   }
 
   Timer? _activationTimer;
@@ -99,7 +105,11 @@ class PairingController extends ChangeNotifier {
   }
 
   void _onAuthChanged() {
-    if (_auth.user != null) return;
+    pruneScopesToPackage();
+    if (_auth.user != null) {
+      notifyListeners();
+      return;
+    }
     _watchGeneration++;
     _activationHandled = false;
     activePairing = null;
@@ -327,11 +337,6 @@ class PairingController extends ChangeNotifier {
       useScanner = false;
     }
     notifyListeners();
-
-    // Auto-continue once a valid code is scanned (no manual retype / tap).
-    if (isPairingCodeValid && !isLoading) {
-      unawaited(completePairing());
-    }
   }
 
   void setUseScanner(bool value) {
