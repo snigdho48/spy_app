@@ -122,8 +122,26 @@ class _CurrentPlanCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               info.trialExpired
-                  ? 'Free trial ended. Choose a paid package to add devices.'
-                  : '30-day free trial is active.',
+                  ? 'Free trial ended on ${info.trialEndsAt}. Choose a paid package to continue.'
+                  : 'Free trial ends on ${info.trialEndsAt}.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.tokens.secondaryText,
+              ),
+            ),
+          ],
+          if (info.paymentRequired && info.pendingPayment != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Payment pending: ${info.pendingPayment!.planCode} · \$${info.pendingPayment!.amountUsd.toStringAsFixed(2)} / month. Staff must confirm payment before the paid package starts.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.tokens.secondaryText,
+              ),
+            ),
+          ],
+          if (info.paidExpired) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Monthly package expired. Renew to continue monitoring.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: context.tokens.secondaryText,
               ),
@@ -131,8 +149,12 @@ class _CurrentPlanCard extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           StatusBadge(
-            label: info.trialExpired ? 'Trial ended' : 'Current',
-            tone: info.trialExpired ? StatusTone.warning : StatusTone.success,
+            label: info.paymentRequired
+                ? 'Payment pending'
+                : (info.trialExpired || info.paidExpired ? 'Inactive' : 'Current'),
+            tone: info.paymentRequired || info.trialExpired || info.paidExpired
+                ? StatusTone.warning
+                : StatusTone.success,
           ),
         ],
       ),
@@ -361,8 +383,9 @@ class _SeatStep extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         AppButton(
-          label: isFree ? 'Start 30-day Free plan' : 'Confirm monthly package',
-          onPressed: controller.subscribeSelected,
+          label: isFree ? 'Start Free plan' : 'Request monthly package',
+          loading: controller.isSubmitting,
+          onPressed: controller.isSubmitting ? null : controller.subscribeSelected,
         ),
       ],
     );

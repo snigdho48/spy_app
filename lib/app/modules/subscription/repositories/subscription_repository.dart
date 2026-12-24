@@ -59,14 +59,16 @@ class SubscriptionRepository {
     );
 
     if (result.isLeft) {
-      return Left(
-        PackageQuote.fromJson(result.left['quote'] as Map<String, dynamic>),
-      );
+      final quote = result.left['quote'];
+      if (quote is! Map<String, dynamic>) {
+        return const Right('Quote response was incomplete');
+      }
+      return Left(PackageQuote.fromJson(quote));
     }
     return Right(result.right);
   }
 
-  Future<Either<SubscriptionInfo, String>> subscribe({
+  Future<Either<SubscribeResult, String>> subscribe({
     required String planCode,
     required int monitoredSeats,
     required List<String> featureCodes,
@@ -84,8 +86,19 @@ class SubscriptionRepository {
     );
 
     if (result.isLeft) {
+      final subscription = result.left['subscription'];
+      if (subscription is! Map<String, dynamic>) {
+        return const Right('Subscribe response was incomplete');
+      }
+      final pending = result.left['pending_payment'];
       return Left(
-        SubscriptionInfo.fromJson(result.left['subscription'] as Map<String, dynamic>),
+        SubscribeResult(
+          subscription: SubscriptionInfo.fromJson(subscription),
+          paymentRequired: result.left['payment_required'] as bool? ?? false,
+          pendingPayment: pending is Map<String, dynamic>
+              ? PendingPayment.fromJson(pending)
+              : null,
+        ),
       );
     }
     return Right(result.right);

@@ -27,6 +27,8 @@ class PairingController extends ChangeNotifier {
     deviceName = defaultDeviceName;
     deviceNameController = TextEditingController(text: defaultDeviceName);
     pairingCodeController = TextEditingController();
+    _auth.addListener(_onAuthChanged);
+    pruneScopesToPackage();
     unawaited(_resumePendingWatch());
   }
 
@@ -60,8 +62,18 @@ class PairingController extends ChangeNotifier {
 
   List<ConsentScope> get availableScopes {
     final allowed = _auth.user?.subscription?.features ?? const <String>[];
-    if (allowed.isEmpty) return ConsentScope.all;
+    if (allowed.isEmpty) return const <ConsentScope>[];
     return ConsentScope.all.where((scope) => allowed.contains(scope.id)).toList();
+  }
+
+  int get selectedAllowedCount {
+    final allowed = availableScopes.map((scope) => scope.id).toSet();
+    return selectedScopes.where(allowed.contains).length;
+  }
+
+  void _onAuthChanged() {
+    pruneScopesToPackage();
+    notifyListeners();
   }
 
   Timer? _activationTimer;
@@ -337,6 +349,7 @@ class PairingController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _auth.removeListener(_onAuthChanged);
     _stopActivationWatch();
     deviceNameController.dispose();
     pairingCodeController.dispose();

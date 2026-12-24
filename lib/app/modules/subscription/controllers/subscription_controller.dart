@@ -25,6 +25,8 @@ class SubscriptionController extends ChangeNotifier {
   String? selectedPlanCode;
   final Set<String> selectedFeatureCodes = <String>{};
   int monitoredSeats = 1;
+  bool isSubmitting = false;
+  int _quoteSeq = 0;
 
   void bindAuth(AuthController auth) {
     _auth?.removeListener(_onAuthChanged);
@@ -98,6 +100,8 @@ class SubscriptionController extends ChangeNotifier {
 
   void selectPlan(String code) {
     selectedPlanCode = code;
+    quotedMonthlyTotal = null;
+    quotedUnitPrice = null;
     final plan = selectedPlan;
     if (plan == null) return;
     if (plan.isFree) {
@@ -139,6 +143,8 @@ class SubscriptionController extends ChangeNotifier {
       return;
     }
     errorMessage = '';
+    quotedMonthlyTotal = null;
+    quotedUnitPrice = null;
     wizardStep = 2;
     notifyListeners();
     unawaited(refreshQuote());
@@ -157,6 +163,7 @@ class SubscriptionController extends ChangeNotifier {
   Future<void> refreshQuote() async {
     final plan = selectedPlan;
     if (plan == null) return;
+    final seq = ++_quoteSeq;
     final result = await _repository.quote(
       planCode: plan.code,
       monitoredSeats: plan.isFree ? 1 : monitoredSeats,
@@ -167,10 +174,12 @@ class SubscriptionController extends ChangeNotifier {
               .toList()
           : selectedFeatureCodes.toList(),
     );
+    if (seq != _quoteSeq) return;
     result.fold(
       (quote) {
         quotedMonthlyTotal = quote.priceMonthlyUsd;
         quotedUnitPrice = quote.unitPriceUsd;
+        errorMessage = '';
       },
       (error) => errorMessage = error,
     );
@@ -215,6 +224,7 @@ class SubscriptionController extends ChangeNotifier {
         } else {
           current = null;
         }
+        if (current != null) _syncAuthUser(current!);
       },
       (error) => errorMessage = error,
     );
@@ -222,6 +232,7 @@ class SubscriptionController extends ChangeNotifier {
   }
 
   Future<bool> subscribeSelected() async {
+    if (isSubmitting) return false;
     final plan = selectedPlan;
     if (plan == null) {
       errorMessage = 'Choose a package first';
@@ -229,6 +240,7 @@ class SubscriptionController extends ChangeNotifier {
       return false;
     }
     errorMessage = '';
+    isSubmitting = true;
     notifyListeners();
     final result = await _repository.subscribe(
       planCode: plan.code,
@@ -240,17 +252,27 @@ class SubscriptionController extends ChangeNotifier {
               .toList()
           : selectedFeatureCodes.toList(),
     );
+    isSubmitting = false;
     return result.fold(
-      (info) {
+      (payload) {
+        final info = payload.subscription;
         current = info;
         _syncAuthUser(info);
         resetWizard();
-        AppNavigator.snackbar(
-          'Package updated',
-          plan.isFree
-              ? 'You are on the 30-day Free plan for 1 user'
-              : '${info.planName}: ${info.monitoredSeats} users, \$${info.priceMonthlyUsd.toStringAsFixed(2)} / month',
-        );
+        if (payload.paymentRequired) {
+          final amount = payload.pendingPayment?.amountUsd ?? 0;
+          AppNavigator.snackbar(
+            'Payment pending',
+            'Monthly package request saved for \$${amount.toStringAsFixed(2)}. Staff will confirm payment before the paid package starts.',
+          );
+        } else {
+          AppNavigator.snackbar(
+            'Package updated',
+            plan.isFree
+                ? 'You are on the Free plan for 1 user until ${info.trialEndsAt ?? 'the trial ends'}'
+                : '${info.planName}: ${info.monitoredSeats} users, \$${info.priceMonthlyUsd.toStringAsFixed(2)} / month',
+          );
+        }
         notifyListeners();
         return true;
       },

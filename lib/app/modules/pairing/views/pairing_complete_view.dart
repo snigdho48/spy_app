@@ -144,7 +144,7 @@ class _ApprovalForm extends StatelessWidget {
               child: Text('Scopes requested', style: theme.textTheme.titleLarge),
             ),
             StatusBadge(
-              label: '${controller.selectedScopes.length}/${controller.availableScopes.length}',
+              label: '${controller.selectedAllowedCount}/${controller.availableScopes.length}',
               tone: StatusTone.info,
             ),
           ],
