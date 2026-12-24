@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:one_request/one_request.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:spy_love/app/app_providers.dart';
 import 'package:spy_love/app/core/config/app_config.dart';

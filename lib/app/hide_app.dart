@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class HideAppButton extends StatefulWidget {
   const HideAppButton({super.key});
@@ -15,7 +16,7 @@ class _HideAppButtonState extends State<HideAppButton> {
     if (_isHidden) {
       setState(() => _isHidden = false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        FlutterLocalNotificationsPlugin().resolve(0);
+      FlutterLocalNotificationsPlugin().cancelAll();
       });
     } else {
       setState(() => _isHidden = true);
@@ -58,6 +59,7 @@ class _HideAppDemoHomeState extends State<HideAppDemoHome> {
 
   @override
   Widget build(BuildContext context) {
+    final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hide App Demo'),
@@ -92,9 +94,14 @@ class _HideAppDemoHomeState extends State<HideAppDemoHome> {
             const SizedBox(height: 40),
             const HideAppButton(),
             const SizedBox(height: 20),
-            Text(
-              'App version: ${PackageInfo.fromPlatform(context).version}',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            FutureBuilder<PackageInfo>(
+              future: _packageInfo,
+              builder: (context, snapshot) {
+                return Text(
+                  'App version: ${snapshot.data?.version ?? '...'}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                );
+              },
             ),
           ],
         ),
