@@ -9,7 +9,7 @@ class SubscriptionRepository {
 
   final ApiService _api;
 
-  Future<Either<List<SubscriptionPlan>, String>> listPlans() async {
+  Future<Either<PackageCatalog, String>> listPlans() async {
     final result = await _api.send<Map<String, dynamic>>(
       url: ApiConstants.subscriptionPlans,
       method: HttpMethod.get,
@@ -21,7 +21,10 @@ class SubscriptionRepository {
       final plans = (result.left['plans'] as List<dynamic>)
           .map((e) => SubscriptionPlan.fromJson(e as Map<String, dynamic>))
           .toList();
-      return Left(plans);
+      final features = (result.left['features'] as List<dynamic>? ?? const [])
+          .map((e) => PackageFeature.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return Left(PackageCatalog(plans: plans, features: features));
     }
     return Right(result.right);
   }
@@ -38,28 +41,57 @@ class SubscriptionRepository {
     return Right(result.right);
   }
 
-  Future<Either<SubscriptionInfo, String>> subscribe(String planCode) async {
+  Future<Either<PackageQuote, String>> quote({
+    required String planCode,
+    required int monitoredSeats,
+    required List<String> featureCodes,
+  }) async {
+    final result = await _api.send<Map<String, dynamic>>(
+      url: ApiConstants.subscriptionQuote,
+      method: HttpMethod.post,
+      body: {
+        'plan_code': planCode,
+        'monitored_seats': monitoredSeats,
+        'feature_codes': featureCodes,
+      },
+      loader: false,
+      resultOverlay: false,
+    );
+
+    if (result.isLeft) {
+      return Left(
+        PackageQuote.fromJson(result.left['quote'] as Map<String, dynamic>),
+      );
+    }
+    return Right(result.right);
+  }
+
+  Future<Either<SubscriptionInfo, String>> subscribe({
+    required String planCode,
+    required int monitoredSeats,
+    required List<String> featureCodes,
+  }) async {
     final result = await _api.send<Map<String, dynamic>>(
       url: ApiConstants.subscriptionSubscribe,
       method: HttpMethod.post,
-      body: {'plan_code': planCode},
+      body: {
+        'plan_code': planCode,
+        'monitored_seats': monitoredSeats,
+        'feature_codes': featureCodes,
+      },
       loader: true,
       resultOverlay: true,
     );
 
     if (result.isLeft) {
       return Left(
-        SubscriptionInfo.fromJson(
-          result.left['subscription'] as Map<String, dynamic>,
-        ),
+        SubscriptionInfo.fromJson(result.left['subscription'] as Map<String, dynamic>),
       );
     }
     return Right(result.right);
   }
 
-  Future<Either<Map<String, dynamic>, String>> createWorkspace(
-    String name,
-  ) async {
+  Future<Either<Map<String, dynamic>, String>> createWorkspace(String name) async {
     final result = await _api.send<Map<String, dynamic>>(
       url: ApiConstants.workspaceCreate,
       method: HttpMethod.post,

@@ -8,7 +8,6 @@ import 'package:spy_love/shared/widgets/app_text_field.dart';
 import 'package:spy_love/shared/widgets/consent_row.dart';
 import 'package:spy_love/shared/widgets/status_badge.dart';
 import 'package:spy_love/features/consent/controllers/pairing_controller.dart';
-import 'package:spy_love/features/consent/models/consent_scope.dart';
 
 class PairingCompleteView extends StatelessWidget {
   const PairingCompleteView({super.key});
@@ -229,7 +228,7 @@ class _ApprovalForm extends StatelessWidget {
             ),
             StatusBadge(
               label:
-                  '${controller.selectedScopes.length}/${ConsentScope.all.length}',
+                  '${controller.selectedScopes.length}/${controller.availableScopes.length}',
               tone: StatusTone.info,
             ),
           ],
@@ -239,7 +238,7 @@ class _ApprovalForm extends StatelessWidget {
           children: [
             TextButton(
               onPressed: () {
-                for (final s in ConsentScope.all) {
+                for (final s in controller.availableScopes) {
                   controller.toggleScope(s.id, true);
                 }
               },
@@ -247,7 +246,7 @@ class _ApprovalForm extends StatelessWidget {
             ),
             TextButton(
               onPressed: () {
-                for (final s in ConsentScope.all) {
+                for (final s in controller.availableScopes) {
                   controller.toggleScope(s.id, false);
                 }
               },
@@ -259,22 +258,22 @@ class _ApprovalForm extends StatelessWidget {
         AppCard(
           child: Column(
             children: [
-              for (var i = 0; i < ConsentScope.all.length; i++) ...[
+              for (var i = 0; i < controller.availableScopes.length; i++) ...[
                 if (i > 0) const Divider(),
                 ConsentRow(
-                  title: ConsentScope.all[i].label,
-                  subtitle: ConsentScope.all[i].description,
+                  title: controller.availableScopes[i].label,
+                  subtitle: controller.availableScopes[i].description,
                   enabled: controller.selectedScopes.contains(
-                    ConsentScope.all[i].id,
+                    controller.availableScopes[i].id,
                   ),
                   onChanged: (checked) =>
-                      controller.toggleScope(ConsentScope.all[i].id, checked),
+                      controller.toggleScope(controller.availableScopes[i].id, checked),
                   statusLabel:
-                      controller.selectedScopes.contains(ConsentScope.all[i].id)
+                      controller.selectedScopes.contains(controller.availableScopes[i].id)
                       ? 'Consented'
                       : 'Off',
                   statusTone:
-                      controller.selectedScopes.contains(ConsentScope.all[i].id)
+                      controller.selectedScopes.contains(controller.availableScopes[i].id)
                       ? StatusTone.success
                       : StatusTone.neutral,
                 ),

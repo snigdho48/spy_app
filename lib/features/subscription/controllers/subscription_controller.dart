@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:spy_love/core/navigation/app_navigator.dart';
 import 'package:spy_love/features/auth/controllers/auth_controller.dart';
@@ -13,10 +15,16 @@ class SubscriptionController extends ChangeNotifier {
   bool _wasLoggedIn = false;
 
   List<SubscriptionPlan> plans = <SubscriptionPlan>[];
+  List<PackageFeature> catalogFeatures = <PackageFeature>[];
   SubscriptionInfo? current;
   bool needsWorkspace = false;
   bool isLoading = false;
   String errorMessage = '';
+
+  int wizardStep = 0;
+  String? selectedPlanCode;
+  final Set<String> selectedFeatureCodes = <String>{};
+  int monitoredSeats = 1;
 
   void bindAuth(AuthController auth) {
     _auth?.removeListener(_onAuthChanged);
@@ -35,9 +43,11 @@ class SubscriptionController extends ChangeNotifier {
       loadCurrent();
     } else {
       plans = <SubscriptionPlan>[];
+      catalogFeatures = <PackageFeature>[];
       current = null;
       needsWorkspace = true;
       errorMessage = '';
+      resetWizard();
       notifyListeners();
     }
   }
@@ -48,41 +58,198 @@ class SubscriptionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  SubscriptionPlan? get selectedPlan {
+    for (final plan in plans) {
+      if (plan.code == selectedPlanCode) return plan;
+    }
+    return null;
+  }
+
+  double get featureUnitPrice {
+    var total = 0.0;
+    for (final feature in catalogFeatures) {
+      if (selectedFeatureCodes.contains(feature.code)) {
+        total += feature.pricePerUserUsd;
+      }
+    }
+    return total;
+  }
+
+  double get unitPrice {
+    final plan = selectedPlan;
+    if (plan == null || plan.isFree) return 0;
+    return plan.pricePerUserUsd + featureUnitPrice;
+  }
+
+  double get monthlyTotal =>
+      quotedMonthlyTotal ?? (unitPrice * monitoredSeats);
+
+  double? quotedMonthlyTotal;
+  double? quotedUnitPrice;
+
+  void resetWizard() {
+    wizardStep = 0;
+    selectedPlanCode = current?.planCode;
+    selectedFeatureCodes
+      ..clear()
+      ..addAll(current?.features ?? const <String>[]);
+    monitoredSeats = current?.monitoredSeats ?? 1;
+  }
+
+  void selectPlan(String code) {
+    selectedPlanCode = code;
+    final plan = selectedPlan;
+    if (plan == null) return;
+    if (plan.isFree) {
+      monitoredSeats = 1;
+      selectedFeatureCodes
+        ..clear()
+        ..addAll(
+          catalogFeatures
+              .where((feature) => feature.includedInFree)
+              .map((feature) => feature.code),
+        );
+      wizardStep = 2;
+      unawaited(refreshQuote());
+    } else {
+      if (monitoredSeats < 1) monitoredSeats = 1;
+      if (monitoredSeats > plan.maxDevices) {
+        monitoredSeats = plan.maxDevices;
+      }
+      wizardStep = 1;
+    }
+    notifyListeners();
+  }
+
+  void toggleFeature(String code) {
+    if (selectedFeatureCodes.contains(code)) {
+      selectedFeatureCodes.remove(code);
+    } else {
+      selectedFeatureCodes.add(code);
+    }
+    quotedMonthlyTotal = null;
+    quotedUnitPrice = null;
+    notifyListeners();
+  }
+
+  void goToSeats() {
+    if (selectedFeatureCodes.isEmpty) {
+      errorMessage = 'Select at least one feature';
+      notifyListeners();
+      return;
+    }
+    errorMessage = '';
+    wizardStep = 2;
+    notifyListeners();
+    unawaited(refreshQuote());
+  }
+
+  void setSeats(int value) {
+    final plan = selectedPlan;
+    final max = plan?.maxDevices ?? 1;
+    monitoredSeats = value.clamp(1, max);
+    quotedMonthlyTotal = null;
+    quotedUnitPrice = null;
+    notifyListeners();
+    unawaited(refreshQuote());
+  }
+
+  Future<void> refreshQuote() async {
+    final plan = selectedPlan;
+    if (plan == null) return;
+    final result = await _repository.quote(
+      planCode: plan.code,
+      monitoredSeats: plan.isFree ? 1 : monitoredSeats,
+      featureCodes: plan.isFree
+          ? catalogFeatures
+              .where((feature) => feature.includedInFree)
+              .map((feature) => feature.code)
+              .toList()
+          : selectedFeatureCodes.toList(),
+    );
+    result.fold(
+      (quote) {
+        quotedMonthlyTotal = quote.priceMonthlyUsd;
+        quotedUnitPrice = quote.unitPriceUsd;
+      },
+      (error) => errorMessage = error,
+    );
+    notifyListeners();
+  }
+
+  void goBack() {
+    if (wizardStep == 0) return;
+    if (selectedPlan?.isFree == true) {
+      wizardStep = 0;
+    } else {
+      wizardStep -= 1;
+    }
+    notifyListeners();
+  }
+
   Future<void> loadPlans() async {
     isLoading = true;
     errorMessage = '';
     notifyListeners();
     final result = await _repository.listPlans();
-    result.fold((list) => plans = list, (error) => errorMessage = error);
+    result.fold(
+      (catalog) {
+        plans = catalog.plans;
+        catalogFeatures = catalog.features;
+        if (selectedPlanCode == null) resetWizard();
+      },
+      (error) => errorMessage = error,
+    );
     isLoading = false;
     notifyListeners();
   }
 
   Future<void> loadCurrent() async {
     final result = await _repository.getCurrent();
-    result.fold((data) {
-      needsWorkspace = data['needs_workspace'] as bool? ?? false;
-      final sub = data['subscription'];
-      if (sub is Map<String, dynamic>) {
-        current = SubscriptionInfo.fromJson(sub);
-      } else {
-        current = null;
-      }
-    }, (error) => errorMessage = error);
+    result.fold(
+      (data) {
+        needsWorkspace = data['needs_workspace'] as bool? ?? false;
+        final sub = data['subscription'];
+        if (sub is Map<String, dynamic>) {
+          current = SubscriptionInfo.fromJson(sub);
+        } else {
+          current = null;
+        }
+      },
+      (error) => errorMessage = error,
+    );
     notifyListeners();
   }
 
-  Future<bool> subscribe(String planCode) async {
+  Future<bool> subscribeSelected() async {
+    final plan = selectedPlan;
+    if (plan == null) {
+      errorMessage = 'Choose a package first';
+      notifyListeners();
+      return false;
+    }
     errorMessage = '';
     notifyListeners();
-    final result = await _repository.subscribe(planCode);
+    final result = await _repository.subscribe(
+      planCode: plan.code,
+      monitoredSeats: plan.isFree ? 1 : monitoredSeats,
+      featureCodes: plan.isFree
+          ? catalogFeatures
+              .where((feature) => feature.includedInFree)
+              .map((feature) => feature.code)
+              .toList()
+          : selectedFeatureCodes.toList(),
+    );
     return result.fold(
       (info) {
         current = info;
         _syncAuthUser(info);
+        resetWizard();
         AppNavigator.snackbar(
-          'Plan updated',
-          'You are now on ${info.planName}',
+          'Package updated',
+          plan.isFree
+              ? 'You are on the 30-day Free plan for 1 user'
+              : '${info.planName}: ${info.monitoredSeats} users, \$${info.priceMonthlyUsd.toStringAsFixed(2)} / month',
         );
         notifyListeners();
         return true;
@@ -119,10 +286,7 @@ class SubscriptionController extends ChangeNotifier {
             ),
           );
         }
-        AppNavigator.snackbar(
-          'Workspace ready',
-          'You can now pair devices and monitor.',
-        );
+        AppNavigator.snackbar('Workspace ready', 'You can now pair devices and monitor.');
         notifyListeners();
         return true;
       },

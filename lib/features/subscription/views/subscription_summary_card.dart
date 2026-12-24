@@ -22,7 +22,8 @@ class SubscriptionSummaryCard extends StatelessWidget {
             leading: const Icon(Icons.workspace_premium_outlined),
             title: Text('${sub.planName} plan'),
             subtitle: Text(
-              'Up to ${sub.maxDevices} devices · ${sub.eventRetentionDays}-day history',
+              '${sub.monitoredSeats} user${sub.monitoredSeats == 1 ? '' : 's'} · '
+              '${sub.priceMonthlyUsd == 0 ? 'Free' : '\$${sub.priceMonthlyUsd.toStringAsFixed(2)} / month'}',
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => AppNavigator.toNamed(AppRoutes.subscriptions),
