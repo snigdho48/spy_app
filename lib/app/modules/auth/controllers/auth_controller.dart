@@ -2,19 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:spy_love/app/core/auth/google_sign_in_service.dart';
 import 'package:spy_love/app/core/constants/api_constants.dart';
+import 'package:spy_love/app/core/monitoring/event_upload_queue.dart';
+import 'package:spy_love/app/core/monitoring/monitored_device_storage.dart';
 import 'package:spy_love/app/core/monitoring/monitoring_service.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/modules/auth/models/auth_user.dart';
 import 'package:spy_love/app/modules/auth/repositories/auth_repository.dart';
 import 'package:spy_love/app/modules/subscription/controllers/subscription_controller.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController(this._repository, this._monitoring);
+  AuthController(this._repository, this._monitoring) {
+    if (GoogleSignInService.usesRenderedButton) {
+      _googleWebSub = GoogleSignInService.webIdTokens().listen(
+        (idToken) => unawaited(_handleWebGoogleToken(idToken)),
+      );
+    }
+  }
 
   final AuthRepository _repository;
   final MonitoringService _monitoring;
   SubscriptionController? _subscription;
+  StreamSubscription<String>? _googleWebSub;
 
   AuthUser? user;
   bool isLoading = false;
@@ -125,30 +136,7 @@ class AuthController extends ChangeNotifier {
         return;
       }
 
-      var result = await _repository.signInWithGoogle(idToken: idToken);
-
-      if (result.isRight && result.right == ApiConstants.tenantRequiredError) {
-        final tenantName = await _promptTenantName(context ?? AppNavigator.context);
-        if (tenantName == null || tenantName.isEmpty) {
-          isGoogleLoading = false;
-          notifyListeners();
-          return;
-        }
-        result = await _repository.signInWithGoogle(
-          idToken: idToken,
-          tenantName: tenantName,
-        );
-      }
-
-      result.fold(
-        (value) {
-          user = value;
-          _syncSubscription(value);
-          _bootstrapMonitoring();
-          AppNavigator.popUntilHome();
-        },
-        (error) => errorMessage = error,
-      );
+      await _finishGoogleLogin(idToken);
     } on GoogleSignInException catch (e) {
       if (e.code != GoogleSignInExceptionCode.canceled) {
         errorMessage = e.description ?? 'Google sign-in failed';
@@ -159,6 +147,52 @@ class AuthController extends ChangeNotifier {
       isGoogleLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _handleWebGoogleToken(String idToken) async {
+    if (isLoggedIn) {
+      await linkGoogleIdToken(idToken);
+      return;
+    }
+    errorMessage = '';
+    isGoogleLoading = true;
+    notifyListeners();
+    try {
+      await _finishGoogleLogin(idToken, context: AppNavigator.context);
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isGoogleLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _finishGoogleLogin(
+    String idToken, {
+    BuildContext? context,
+  }) async {
+    var result = await _repository.signInWithGoogle(idToken: idToken);
+
+    if (result.isRight && result.right == ApiConstants.tenantRequiredError) {
+      final tenantName = await _promptTenantName(context ?? AppNavigator.context);
+      if (tenantName == null || tenantName.isEmpty) {
+        return;
+      }
+      result = await _repository.signInWithGoogle(
+        idToken: idToken,
+        tenantName: tenantName,
+      );
+    }
+
+    result.fold(
+      (value) {
+        user = value;
+        _syncSubscription(value);
+        _bootstrapMonitoring();
+        AppNavigator.popUntilHome();
+      },
+      (error) => errorMessage = error,
+    );
   }
 
   Future<void> linkGoogleAccount() async {
@@ -174,17 +208,7 @@ class AuthController extends ChangeNotifier {
         return;
       }
 
-      final result = await _repository.linkGoogle(idToken: idToken);
-      result.fold(
-        (methods) {
-          final current = user;
-          if (current != null) {
-            user = current.copyWith(authMethods: methods);
-          }
-          AppNavigator.snackbar('Account linked', 'Google sign-in is now enabled for this account');
-        },
-        (error) => errorMessage = error,
-      );
+      await _finishGoogleLink(idToken);
     } on GoogleSignInException catch (e) {
       if (e.code != GoogleSignInExceptionCode.canceled) {
         errorMessage = e.description ?? 'Google linking failed';
@@ -195,6 +219,37 @@ class AuthController extends ChangeNotifier {
       isGoogleLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> linkGoogleIdToken(String idToken) async {
+    errorMessage = '';
+    isGoogleLoading = true;
+    notifyListeners();
+    try {
+      await _finishGoogleLink(idToken);
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isGoogleLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _finishGoogleLink(String idToken) async {
+    final result = await _repository.linkGoogle(idToken: idToken);
+    result.fold(
+      (methods) {
+        final current = user;
+        if (current != null) {
+          user = current.copyWith(authMethods: methods);
+        }
+        AppNavigator.snackbar(
+          'Account linked',
+          'Google sign-in is now enabled for this account',
+        );
+      },
+      (error) => errorMessage = error,
+    );
   }
 
   Future<void> setPassword(String password) async {
@@ -215,6 +270,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await _monitoring.stop();
+    await MonitoredDeviceStorage.clear();
+    await EventUploadQueue.clear();
     await _repository.logout();
     user = null;
     notifyListeners();
@@ -225,7 +283,7 @@ class AuthController extends ChangeNotifier {
     if (context == null) return null;
 
     final controller = TextEditingController();
-    return showDialog<String>(
+    return showSpyDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
@@ -252,5 +310,11 @@ class AuthController extends ChangeNotifier {
         ],
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_googleWebSub?.cancel());
+    super.dispose();
   }
 }

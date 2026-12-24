@@ -55,11 +55,8 @@ class DashboardController extends ChangeNotifier {
   int get activeDeviceCount =>
       devices.where((d) => d.status.toLowerCase() == 'active').length;
 
-  int get attentionCount {
-    var count = devices.where((d) => d.status.toLowerCase() != 'active').length;
-    if (!permissions.allGranted) count += 1;
-    return count;
-  }
+  int get attentionCount =>
+      devices.where((d) => d.status.toLowerCase() != 'active').length;
 
   DeviceHomeSnapshot? snapshotFor(String deviceId) => deviceSnapshots[deviceId];
 

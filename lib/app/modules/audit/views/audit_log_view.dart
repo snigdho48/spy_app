@@ -98,7 +98,7 @@ class _AuditLogViewState extends State<AuditLogView> {
                   ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  'These records come from GET /audit/ — visible to the workspace for mutual accountability.',
+                  'These records stay visible to the workspace for mutual accountability.',
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: tokens.secondaryText),

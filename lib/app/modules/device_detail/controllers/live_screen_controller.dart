@@ -58,8 +58,10 @@ class LiveScreenController extends ChangeNotifier {
         }
         notifyListeners();
       },
-      onSignal: (signal) {
-        if (signal['signal'] == 'ended' || signal['signal'] == 'paused') {
+      onSignal: (message) {
+        final data = message['data'];
+        final signal = data is Map ? data['signal'] : message['signal'];
+        if (signal == 'ended' || signal == 'paused') {
           _setStatus(LiveScreenStatus.ended);
         }
       },
@@ -95,7 +97,12 @@ class LiveScreenController extends ChangeNotifier {
 
   @override
   void dispose() {
+    final session = _session;
+    _session = null;
     unawaited(_stream.close());
+    if (session != null) {
+      unawaited(_repo.endSession(session.id, reason: 'viewer_closed'));
+    }
     super.dispose();
   }
 }

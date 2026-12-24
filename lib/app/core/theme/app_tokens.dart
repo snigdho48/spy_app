@@ -313,7 +313,12 @@ extension AppThemeContext on BuildContext {
       AppLayoutSize.medium => AppSpacing.pageTablet,
       AppLayoutSize.expanded => AppSpacing.pageDesktop,
     };
-    return EdgeInsets.fromLTRB(horizontal, AppSpacing.sm, horizontal, AppSpacing.xl);
+    return EdgeInsets.fromLTRB(
+      horizontal,
+      AppSpacing.sm,
+      horizontal,
+      AppSpacing.xxl + AppSpacing.xxl,
+    );
   }
 
   double get contentMaxWidth => AppBreakpoints.maxContentWidth;

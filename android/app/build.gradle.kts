@@ -36,7 +36,8 @@ android {
 
     defaultConfig {
         applicationId = "org.hmg.spy_love"
-        minSdk = flutter.minSdkVersion
+        // firebase_core 5 requires Android API 24.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

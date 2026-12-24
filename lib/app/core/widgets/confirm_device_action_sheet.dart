@@ -24,17 +24,28 @@ Future<ConfirmDeviceActionResult?> showDisconnectConfirmSheet(
     barrierDismissible: true,
     barrierLabel: 'Dismiss disconnect confirm',
     barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (ctx, animation, secondaryAnimation) {
       return BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: SafeArea(
           child: Center(
-            child: FadeTransition(
-              opacity: animation,
-              child: _DisconnectConfirmDialog(deviceName: deviceName),
-            ),
+            child: _DisconnectConfirmDialog(deviceName: deviceName),
           ),
+        ),
+      );
+    },
+    transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1).animate(curved),
+          child: child,
         ),
       );
     },

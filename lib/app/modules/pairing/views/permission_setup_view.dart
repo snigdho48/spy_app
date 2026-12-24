@@ -1,12 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
+import 'package:spy_love/app/core/permissions/app_permission.dart';
+import 'package:spy_love/app/core/permissions/permission_service.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
 import 'package:spy_love/app/core/widgets/app_card.dart';
 import 'package:spy_love/app/core/widgets/app_page.dart';
 import 'package:spy_love/app/core/widgets/status_badge.dart';
 
-/// Stitch "Permission Prompts" — Usage Access + Notification Listener setup.
+/// Permission setup for the monitored phone. Android still shows its own
+/// dialogs and settings pages; the app can only request and then re-check.
 class PermissionSetupView extends StatefulWidget {
   const PermissionSetupView({super.key});
 
@@ -14,15 +19,20 @@ class PermissionSetupView extends StatefulWidget {
   State<PermissionSetupView> createState() => _PermissionSetupViewState();
 }
 
-class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsBindingObserver {
-  bool _usageGranted = false;
-  bool _notificationGranted = false;
+class _PermissionSetupViewState extends State<PermissionSetupView>
+    with WidgetsBindingObserver {
+  bool _busy = false;
+
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _refresh();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<PermissionService>().refreshStatuses();
+    });
   }
 
   @override
@@ -33,25 +43,42 @@ class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      context.read<PermissionService>().refreshStatuses();
+    }
   }
 
-  Future<void> _refresh() async {
-    final notification = await Permission.notification.status;
-    // Usage access has no first-class permission_handler check on all platforms;
-    // treat notification as granted when authorized; usage opens settings only.
-    setState(() {
-      _notificationGranted = notification.isGranted;
-    });
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
-
-  int get _grantedCount => (_usageGranted ? 1 : 0) + (_notificationGranted ? 1 : 0);
 
   @override
   Widget build(BuildContext context) {
+    final permissions = context.watch<PermissionService>();
     final tokens = context.tokens;
     final theme = Theme.of(context);
-    final progress = _grantedCount / 2;
+    final runtimeItems = [
+      ...AppPermission.monitoring,
+      if (_isAndroid) ...AppPermission.dataCollection,
+    ];
+    final specialItems = _isAndroid ? SpecialAndroidAccess.all : const <SpecialAndroidAccess>[];
+    final total = runtimeItems.length + specialItems.length + (_isAndroid ? 1 : 0);
+    final grantedRuntime = runtimeItems
+        .where((item) => _isGranted(permissions.statuses[item.scope]))
+        .length;
+    final grantedSpecial =
+        specialItems.where((item) => permissions.specialAccess[item.id] == true).length;
+    final backgroundGranted =
+        !_isAndroid || _isGranted(permissions.statuses['location_background']);
+    final grantedCount =
+        grantedRuntime + grantedSpecial + (backgroundGranted && _isAndroid ? 1 : 0);
+    final progress = total == 0 ? 1.0 : grantedCount / total;
+    final canContinue = permissions.setupComplete;
 
     return Scaffold(
       appBar: AppBar(
@@ -69,7 +96,7 @@ class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsB
       body: AppPage(
         children: [
           Text(
-            'STEP 2 OF 3 · ANDROID SETUP',
+            'STEP 2 OF 3 · DEVICE SETUP',
             style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -87,7 +114,7 @@ class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsB
               ),
               const SizedBox(width: AppSpacing.sm),
               Text(
-                '$_grantedCount / 2 Granted',
+                '$grantedCount / $total Granted',
                 style: theme.textTheme.labelMedium,
               ),
             ],
@@ -96,84 +123,87 @@ class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsB
           Text('Grant Device Permissions', style: theme.textTheme.headlineMedium),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'To enable transparent family care, Android requires explicit system permissions. Spy Love never runs hidden.',
+            'Android and iOS always ask the person holding the phone. Spy Love can request each permission and open the matching settings page. It cannot grant them silently.',
             style: theme.textTheme.bodyMedium?.copyWith(color: tokens.secondaryText),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: tokens.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.badge),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lightbulb_outline, size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 6),
-                Text('2 Permissions Required for Setup', style: theme.textTheme.labelMedium),
-              ],
-            ),
+          const SizedBox(height: AppSpacing.lg),
+          AppButton(
+            label: 'Request all permissions',
+            icon: Icons.security,
+            loading: _busy,
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                      await permissions.requestSetupPermissions();
+                    }),
           ),
           const SizedBox(height: AppSpacing.lg),
-          _PermissionCard(
-            icon: Icons.query_stats,
-            iconColor: theme.colorScheme.primary,
-            title: 'Usage Access',
-            subtitle: 'System Telemetry Layer',
-            required: !_usageGranted,
-            body:
-                'Allows the guardian dashboard to show screen time and detect overnight app usage when consent includes app usage.',
-            privacyLock:
-                'PRIVACY LOCK: Spy Love only reads screen duration and app package names. It never reads inside banking apps or sensitive context.',
-            steps: const [
-              'Tap “Open System Usage Settings” below.',
-              'Locate “Spy Love” in the Android system list.',
-              'Toggle “Permit usage access” to ON.',
+          for (final item in runtimeItems) ...[
+            _PermissionCard(
+              icon: _iconFor(item.scope),
+              title: item.title,
+              body: item.description,
+              granted: _isGranted(permissions.statuses[item.scope]),
+              buttonLabel: 'Grant ${item.title}',
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        await permissions.requestScope(item.scope);
+                      }),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          if (_isAndroid) ...[
+            _PermissionCard(
+              icon: Icons.my_location,
+              title: 'Background location',
+              body:
+                  'After foreground location is allowed, Android asks separately for Allow all the time.',
+              granted: backgroundGranted,
+              buttonLabel: 'Grant background location',
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        await permissions.requestScope('location');
+                      }),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            for (final item in specialItems) ...[
+              _PermissionCard(
+                icon: _iconFor(item.id),
+                title: item.title,
+                body: item.description,
+                granted: permissions.specialAccess[item.id] == true,
+                buttonLabel: 'Open ${item.title} settings',
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                          await permissions.openSpecialAccess(item.id);
+                        }),
+              ),
+              const SizedBox(height: AppSpacing.md),
             ],
-            buttonLabel: 'Open System Usage Settings',
-            onPressed: () async {
-              await openAppSettings();
-              if (mounted) setState(() => _usageGranted = true);
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _PermissionCard(
-            icon: Icons.notifications_active_outlined,
-            iconColor: tokens.consented,
-            title: 'Notification Listener',
-            subtitle: 'Alert & Guardian Channel',
-            required: !_notificationGranted,
-            body:
-                'Enables safety keyword alerts from chat apps and a persistent status notification so monitoring stays visible.',
-            privacyLock:
-                'LOCAL PROCESSING GUARANTEE: Private personal chats are not recorded without trigger words and consent.',
-            steps: const [
-              'Tap “Grant Notification Access”.',
-              'Confirm the system dialog acknowledging Spy Love.',
-            ],
-            buttonLabel: 'Grant Notification Access',
-            onPressed: () async {
-              await Permission.notification.request();
-              await _refresh();
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
+          ],
           AppCard(
             color: tokens.surfaceContainerLow,
             elevated: false,
             child: Text(
-              'Mutual Visibility Standard: A persistent Android system notification remains in the status bar so the monitored person always knows sharing is active.',
+              'If a permission stays denied, open system Settings and allow it there. Restricted settings on sideloaded Android builds can also block Usage Access and Notification Listener until you allow restricted settings for Spy Love.',
               style: theme.textTheme.bodyMedium?.copyWith(color: tokens.secondaryText),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           AppButton(
-            label: _grantedCount >= 2
-                ? 'Continue'
-                : 'Complete Permissions to Continue',
-            icon: _grantedCount >= 2 ? Icons.check : Icons.lock_outline,
-            onPressed: _grantedCount >= 2 ? () => Navigator.of(context).pop(true) : null,
+            label: canContinue ? 'Continue' : 'Complete Permissions to Continue',
+            icon: canContinue ? Icons.check : Icons.lock_outline,
+            onPressed: canContinue ? () => Navigator.of(context).pop(true) : null,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            label: 'Open app settings',
+            variant: AppButtonVariant.secondary,
+            icon: Icons.settings_outlined,
+            onPressed: permissions.openAppSettingsPage,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -185,32 +215,42 @@ class _PermissionSetupViewState extends State<PermissionSetupView> with WidgetsB
       ),
     );
   }
+
+  bool _isGranted(PermissionStatus? status) =>
+      status == PermissionStatus.granted || status == PermissionStatus.limited;
+
+  IconData _iconFor(String id) {
+    return switch (id) {
+      'location' => Icons.location_on_outlined,
+      'notifications' => Icons.notifications_outlined,
+      'pairing' => Icons.qr_code_scanner,
+      'call_log' => Icons.call_outlined,
+      'sms' => Icons.sms_outlined,
+      'sim' => Icons.sim_card_outlined,
+      'usage' => Icons.query_stats,
+      'notification_listener' => Icons.notifications_active_outlined,
+      'battery' => Icons.battery_saver_outlined,
+      _ => Icons.security,
+    };
+  }
 }
 
 class _PermissionCard extends StatelessWidget {
   const _PermissionCard({
     required this.icon,
-    required this.iconColor,
     required this.title,
-    required this.subtitle,
-    required this.required,
     required this.body,
-    required this.privacyLock,
-    required this.steps,
+    required this.granted,
     required this.buttonLabel,
     required this.onPressed,
   });
 
   final IconData icon;
-  final Color iconColor;
   final String title;
-  final String subtitle;
-  final bool required;
   final String body;
-  final String privacyLock;
-  final List<String> steps;
+  final bool granted;
   final String buttonLabel;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -226,65 +266,28 @@ class _PermissionCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.12),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: iconColor),
+                child: Icon(icon, color: theme.colorScheme.primary),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium),
-                    Text(subtitle, style: theme.textTheme.labelMedium),
-                  ],
-                ),
-              ),
+              Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
               StatusBadge(
-                label: required ? 'Action Required' : 'Granted',
-                tone: required ? StatusTone.warning : StatusTone.success,
-                pulse: !required,
+                label: granted ? 'Granted' : 'Action Required',
+                tone: granted ? StatusTone.success : StatusTone.warning,
+                pulse: granted,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(body, style: theme.textTheme.bodyMedium?.copyWith(color: tokens.secondaryText)),
           const SizedBox(height: AppSpacing.sm),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: tokens.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Text(privacyLock, style: theme.textTheme.bodyMedium),
+          AppButton(
+            label: granted ? 'Granted' : buttonLabel,
+            icon: granted ? Icons.check : Icons.open_in_new,
+            onPressed: granted ? null : onPressed,
           ),
-          const SizedBox(height: AppSpacing.sm),
-          ...steps.asMap().entries.map(
-                (e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 10,
-                        backgroundColor: tokens.primarySoft,
-                        child: Text(
-                          '${e.key + 1}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: Text(e.value, style: theme.textTheme.bodyMedium)),
-                    ],
-                  ),
-                ),
-              ),
-          const SizedBox(height: AppSpacing.sm),
-          AppButton(label: buttonLabel, icon: Icons.open_in_new, onPressed: onPressed),
         ],
       ),
     );

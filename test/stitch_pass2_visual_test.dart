@@ -328,7 +328,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('open'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump(const Duration(milliseconds: 350));
         final suffix =
             '${size.width.toInt()}x${size.height.toInt()}_${dark ? 'dark' : 'light'}';
         await expectLater(

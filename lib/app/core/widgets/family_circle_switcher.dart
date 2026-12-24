@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
 import 'package:spy_love/app/core/widgets/app_card.dart';
@@ -38,6 +39,7 @@ class FamilyCircleCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _CircleAvatarStack(devices: dashboard.devices),
               const SizedBox(width: AppSpacing.sm),
@@ -45,7 +47,12 @@ class FamilyCircleCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      name,
+                      style: theme.textTheme.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     Text(
                       'Family Care Plan · $used device${used == 1 ? '' : 's'}',
                       style: theme.textTheme.labelMedium?.copyWith(color: tokens.secondaryText),
@@ -53,16 +60,14 @@ class FamilyCircleCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Flexible(
-                child: AppButton(
-                  label: 'Manage Circle',
-                  icon: Icons.settings_outlined,
-                  variant: AppButtonVariant.soft,
-                  expand: false,
-                  onPressed: onManage ?? () => showFamilyCircleSheet(context),
-                ),
-              ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            label: 'Manage Circle',
+            icon: Icons.settings_outlined,
+            variant: AppButtonVariant.soft,
+            onPressed: onManage ?? () => showFamilyCircleSheet(context),
           ),
           if (maxDevices > 0) ...[
             const SizedBox(height: AppSpacing.md),
@@ -154,7 +159,7 @@ Future<void> showFamilyCircleSheet(BuildContext context) {
   final dashboard = context.read<DashboardController>();
   final user = auth.user;
 
-  return showModalBottomSheet<void>(
+  return showSpySheet<void>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheetBorder),

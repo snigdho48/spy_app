@@ -7,19 +7,40 @@ import 'package:spy_love/app/core/config/app_config.dart';
 class GoogleSignInService {
   static bool _initialized = false;
 
+  /// Android, iOS, and macOS can return an ID token through [authenticate].
+  /// Web uses the Google-rendered button. Windows and Linux have no plugin.
+  static bool get isSupported {
+    if (kIsWeb) return true;
+    final platform = defaultTargetPlatform;
+    return platform == TargetPlatform.android ||
+        platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.macOS;
+  }
+
+  static bool get usesRenderedButton => kIsWeb;
+
   /// Call once at app startup before [runApp].
   static Future<void> initAtStartup() async {
-    if (_initialized || kIsWeb) return;
-
-    final platform = defaultTargetPlatform;
-    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
-      return;
-    }
+    if (_initialized || !isSupported) return;
 
     await GoogleSignIn.instance.initialize(
-      serverClientId: AppConfig.googleWebClientId,
+      clientId: kIsWeb ? AppConfig.googleWebClientId : null,
+      // Web GIS rejects serverClientId; mobile uses it to mint the ID token.
+      serverClientId: kIsWeb ? null : AppConfig.googleWebClientId,
     );
     _initialized = true;
+  }
+
+  /// Web sign-in completes through GIS, then this stream yields the ID token.
+  static Stream<String> webIdTokens() {
+    return GoogleSignIn.instance.authenticationEvents
+        .where((event) => event is GoogleSignInAuthenticationEventSignIn)
+        .map((event) {
+          final account =
+              (event as GoogleSignInAuthenticationEventSignIn).user;
+          return account.authentication.idToken ?? '';
+        })
+        .where((token) => token.isNotEmpty);
   }
 
   Future<void> ensureInitialized() async {

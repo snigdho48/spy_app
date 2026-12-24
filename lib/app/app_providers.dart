@@ -6,7 +6,6 @@ import 'package:spy_love/app/core/monitoring/screen_share_service.dart';
 import 'package:spy_love/app/core/network/api_service.dart';
 import 'package:spy_love/app/core/network/network_service.dart';
 import 'package:spy_love/app/core/network/screen_stream_client.dart';
-import 'package:spy_love/app/core/network/spy_request_chrome.dart';
 import 'package:spy_love/app/core/permissions/permission_service.dart';
 import 'package:spy_love/app/core/storage/device_fingerprint_storage.dart';
 import 'package:spy_love/app/core/storage/token_storage.dart';
@@ -35,14 +34,13 @@ class AppProviders extends StatelessWidget {
       providers: [
         Provider(create: (_) => TokenStorage()),
         ChangeNotifierProvider(create: (_) => ThemeModeController()),
-        ChangeNotifierProvider(create: (_) => RequestOverlayController()),
         ChangeNotifierProvider(create: (_) => NetworkService()),
         ChangeNotifierProvider(create: (_) => PermissionService()),
         Provider(create: (_) => GoogleSignInService()),
         Provider(create: (_) => DeviceFingerprintStorage()),
-        ProxyProvider3<NetworkService, TokenStorage, RequestOverlayController, ApiService>(
-          update: (_, network, tokens, overlay, previous) =>
-              previous ?? ApiService(network, tokens, overlay),
+        ProxyProvider2<NetworkService, TokenStorage, ApiService>(
+          update: (_, network, tokens, previous) =>
+              previous ?? ApiService(network, tokens),
         ),
         ProxyProvider3<ApiService, TokenStorage, GoogleSignInService, AuthRepository>(
           update: (_, api, tokens, google, previous) =>

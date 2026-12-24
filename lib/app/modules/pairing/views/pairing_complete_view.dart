@@ -63,9 +63,11 @@ class _ScannerPaneState extends State<_ScannerPane> {
               for (final barcode in barcodes) {
                 final raw = barcode.rawValue;
                 if (raw == null || raw.isEmpty) continue;
-                _handled = true;
-                widget.controller.applyScannedPayload(raw);
-                break;
+                final accepted = widget.controller.applyScannedPayload(raw);
+                if (accepted) {
+                  _handled = true;
+                  break;
+                }
               }
             },
           ),
@@ -121,18 +123,21 @@ class _ApprovalForm extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
+          controller: controller.pairingCodeController,
           label: 'Pairing code',
           hint: 'ABC-123',
           textCapitalization: TextCapitalization.characters,
           onChanged: controller.setPairingCodeInput,
         ),
-        const SizedBox(height: 12),
-        AppButton(
-          label: 'Or scan QR code',
-          icon: Icons.qr_code_scanner,
-          variant: AppButtonVariant.secondary,
-          onPressed: () => controller.setUseScanner(true),
-        ),
+        if (controller.canScanQr) ...[
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Or scan QR code',
+            icon: Icons.qr_code_scanner,
+            variant: AppButtonVariant.secondary,
+            onPressed: () => controller.setUseScanner(true),
+          ),
+        ],
         const SizedBox(height: 28),
         Row(
           children: [

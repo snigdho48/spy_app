@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:one_request/one_request.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:spy_love/app/app_providers.dart';
 import 'package:spy_love/app/core/config/app_config.dart';
 import 'package:spy_love/app/core/monitoring/screen_sharing_indicator.dart';
-import 'package:spy_love/app/core/network/spy_request_chrome.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
 import 'package:spy_love/app/core/theme/app_theme.dart';
 import 'package:spy_love/app/core/theme/theme_mode_controller.dart';
@@ -33,7 +33,6 @@ class SpyLoveApp extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     child ?? const SizedBox.shrink(),
-                    const SpyRequestOverlay(),
                     // Persistent monitored-device "screen is being shared"
                     // banner. Inert unless a live screen session is active.
                     const ScreenSharingIndicator(),

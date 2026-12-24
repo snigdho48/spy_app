@@ -55,10 +55,17 @@ class AccountTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Consent is up to date', style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      dashboard.attentionCount == 0 && dashboard.permissions.allGranted
+                          ? 'Consent is up to date'
+                          : 'Consent needs review',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     const SizedBox(height: 2),
                     Text(
-                      '${dashboard.devices.length} devices • ${dashboard.attentionCount == 0 ? 'no expired permissions' : '${dashboard.attentionCount} need review'}',
+                      !dashboard.permissions.allGranted
+                          ? '${dashboard.devices.length} devices • permissions needed'
+                          : '${dashboard.devices.length} devices • ${dashboard.attentionCount == 0 ? 'no expired permissions' : '${dashboard.attentionCount} need review'}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: tokens.secondaryText,
                           ),
@@ -66,7 +73,14 @@ class AccountTab extends StatelessWidget {
                   ],
                 ),
               ),
-              StatusBadge.consent(active: dashboard.attentionCount == 0),
+              StatusBadge(
+                label: dashboard.attentionCount == 0 && dashboard.permissions.allGranted
+                    ? 'Consented'
+                    : 'Review',
+                tone: dashboard.attentionCount == 0 && dashboard.permissions.allGranted
+                    ? StatusTone.success
+                    : StatusTone.warning,
+              ),
             ],
           ),
         ),

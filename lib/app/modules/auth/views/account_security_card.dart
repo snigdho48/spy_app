@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
 import 'package:spy_love/app/core/widgets/app_card.dart';
 import 'package:spy_love/app/core/widgets/app_text_field.dart';
 import 'package:spy_love/app/core/widgets/status_badge.dart';
+import 'package:spy_love/app/core/auth/google_sign_in_service.dart';
+import 'package:spy_love/app/core/auth/google_sign_in_web_button.dart';
 import 'package:spy_love/app/modules/auth/controllers/auth_controller.dart';
 
 class AccountSecurityCard extends StatelessWidget {
@@ -89,14 +92,16 @@ class AccountSecurityCard extends StatelessWidget {
                 if (canSetPassword && canLinkGoogle)
                   const SizedBox(height: AppSpacing.sm),
                 if (canLinkGoogle)
-                  AppButton(
-                    label: 'Link Google account',
-                    icon: Icons.link,
-                    loading: auth.isGoogleLoading,
-                    onPressed: auth.isGoogleLoading
-                        ? null
-                        : auth.linkGoogleAccount,
-                  ),
+                  GoogleSignInService.usesRenderedButton
+                      ? buildGoogleSignInWebButton()
+                      : AppButton(
+                          label: 'Link Google account',
+                          icon: Icons.link,
+                          loading: auth.isGoogleLoading,
+                          onPressed: auth.isGoogleLoading
+                              ? null
+                              : auth.linkGoogleAccount,
+                        ),
               ],
             ],
           ),
@@ -110,7 +115,7 @@ class AccountSecurityCard extends StatelessWidget {
     final confirmController = TextEditingController();
     final formKey = GlobalKey<FormState>();
 
-    await showDialog<void>(
+    await showSpyDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Set password'),

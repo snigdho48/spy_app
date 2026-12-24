@@ -81,12 +81,17 @@ class HomeTab extends StatelessWidget {
         ],
         const WorkspaceSetupCard(),
         const FamilyCircleCard(),
+        if (!controller.permissions.allGranted) ...[
+          const SizedBox(height: AppSpacing.md),
+          _PermissionBanner(controller: controller),
+        ],
         const SizedBox(height: AppSpacing.md),
         _HeroCard(
           activeCount: controller.activeDeviceCount,
           needsWorkspace: user?.needsWorkspace ?? false,
           online: network.isConnected,
           attentionCount: controller.attentionCount,
+          permissionsGranted: controller.permissions.allGranted,
         ),
         const SizedBox(height: AppSpacing.md),
         AdaptiveMetricRow(
@@ -106,10 +111,6 @@ class HomeTab extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         _MetricGrid(controller: controller, onSeeDevices: onSeeDevices),
-        if (!controller.permissions.allGranted) ...[
-          const SizedBox(height: AppSpacing.md),
-          _PermissionBanner(controller: controller),
-        ],
         const SizedBox(height: AppSpacing.xl),
         SectionHeader(
           title: 'Monitored Family Devices',
@@ -169,9 +170,11 @@ class _MetricGrid extends StatelessWidget {
             MetricCard(
               label: 'Active devices',
               value: '${controller.activeDeviceCount}',
-              caption: controller.attentionCount == 0
-                  ? 'All consented & synced'
-                  : '${controller.attentionCount} need review',
+              caption: !controller.permissions.allGranted
+                  ? 'Permissions needed'
+                  : controller.attentionCount == 0
+                      ? 'All consented & synced'
+                      : '${controller.attentionCount} need review',
               icon: Icons.phone_android_outlined,
               onTap: onSeeDevices,
               badge: controller.activeDeviceCount > 0 ? 'Live' : null,
@@ -180,12 +183,18 @@ class _MetricGrid extends StatelessWidget {
             MetricCard(
               label: 'Consent status',
               value: controller.devices.isEmpty ? '—' : '$consentPct%',
-              caption: controller.attentionCount == 0 ? 'Healthy' : 'Needs review',
+              caption: !controller.permissions.allGranted
+                  ? 'Permissions needed'
+                  : controller.attentionCount == 0
+                      ? 'Healthy'
+                      : 'Needs review',
               icon: Icons.verified_user_outlined,
-              badge: controller.attentionCount == 0 ? 'Healthy' : 'Review',
-              badgeTone: controller.attentionCount == 0
-                  ? StatusTone.info
-                  : StatusTone.warning,
+              badge: !controller.permissions.allGranted || controller.attentionCount > 0
+                  ? 'Review'
+                  : 'Healthy',
+              badgeTone: !controller.permissions.allGranted || controller.attentionCount > 0
+                  ? StatusTone.warning
+                  : StatusTone.info,
             ),
           ],
         ),
@@ -225,18 +234,21 @@ class _HeroCard extends StatelessWidget {
     required this.needsWorkspace,
     required this.online,
     required this.attentionCount,
+    required this.permissionsGranted,
   });
 
   final int activeCount;
   final bool needsWorkspace;
   final bool online;
   final int attentionCount;
+  final bool permissionsGranted;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = context.tokens;
-    final healthy = !needsWorkspace && online && attentionCount == 0;
+    final healthy =
+        !needsWorkspace && online && attentionCount == 0 && permissionsGranted;
     return AppCard(
       color: healthy ? tokens.successSoft : theme.colorScheme.primary,
       borderColor: healthy ? tokens.consented : theme.colorScheme.primary,
@@ -249,9 +261,11 @@ class _HeroCard extends StatelessWidget {
                 ? 'CREATE A WORKSPACE'
                 : healthy
                     ? 'MUTUAL CONSENT LEDGER HEALTHY'
-                    : online
-                        ? 'CONSENT REVIEW NEEDED'
-                        : 'OFFLINE',
+                    : !permissionsGranted
+                        ? 'PERMISSIONS NEEDED'
+                        : online
+                            ? 'CONSENT REVIEW NEEDED'
+                            : 'OFFLINE',
             style: theme.textTheme.labelSmall?.copyWith(
               color: healthy ? tokens.consentedLabel : AppColors.white,
               fontWeight: FontWeight.w800,
@@ -274,9 +288,11 @@ class _HeroCard extends StatelessWidget {
                 ? 'Set up a family or team workspace to start pairing.'
                 : healthy
                     ? 'Monitored members can audit shared logs, revoke telemetry, or view active pings in real time.'
-                    : online
-                        ? 'Review devices that need re-consent or attention.'
-                        : 'Showing last known device status',
+                    : !permissionsGranted
+                        ? 'Grant device permissions so pairing and care telemetry can run.'
+                        : online
+                            ? 'Review devices that need re-consent or attention.'
+                            : 'Showing last known device status',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: healthy
                   ? tokens.secondaryText
@@ -311,7 +327,7 @@ class _PermissionBanner extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Grant Usage Access and Notification Listener so pairing and care telemetry work on this device.',
+            'Grant location, phone, SMS, Usage Access, and Notification Listener so pairing and care telemetry work on this device.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: tokens.secondaryText,
                 ),

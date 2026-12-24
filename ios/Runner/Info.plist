@@ -74,5 +74,9 @@
 	<string>Spy Love needs background location to continue monitoring when the app is not open, only with your consent.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Spy Love uses the camera to scan QR codes for device pairing.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 </dict>
 </plist>

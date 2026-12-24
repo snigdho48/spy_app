@@ -42,9 +42,8 @@ class ScreenShareRepository {
       resultOverlay: false,
     );
     if (result.isLeft) {
-      final data = result.left;
-      if (data.isEmpty || data['id'] == null) return const Left(null);
-      return Left(ScreenShareSession.fromJson(data));
+      final session = pendingSessionFromPayload(result.left);
+      return Left(session);
     }
     return Right(result.right);
   }
@@ -94,6 +93,29 @@ class ScreenShareRepository {
       return Left(ScreenShareSession.fromJson(result.left));
     }
     return Right(result.right);
+  }
+
+  /// Backend pending poll returns `{results: [session, ...]}`. Older payloads
+  /// with a top-level `id` are still accepted.
+  static ScreenShareSession? pendingSessionFromPayload(Map<String, dynamic> data) {
+    if (data['id'] != null) {
+      return ScreenShareSession.fromJson(data);
+    }
+    final results = data['results'];
+    if (results is! List || results.isEmpty) return null;
+    for (final item in results) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final status = map['status']?.toString();
+      if (status == 'requested' || status == 'active') {
+        return ScreenShareSession.fromJson(map);
+      }
+    }
+    final first = results.first;
+    if (first is Map) {
+      return ScreenShareSession.fromJson(Map<String, dynamic>.from(first));
+    }
+    return null;
   }
 
   Future<Either<ScreenShareSession, String>> status(String sessionId) async {

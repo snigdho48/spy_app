@@ -196,7 +196,10 @@ class EventPresentation {
           payload['number']?.toString() ??
           payload['phone']?.toString() ??
           'Unknown';
-      final direction = payload['direction']?.toString() ?? 'call';
+      final direction =
+          payload['type']?.toString() ??
+          payload['direction']?.toString() ??
+          'call';
       final title = contact.contactName ?? number;
       return EventPresentation._(
         title: title,
@@ -217,6 +220,7 @@ class EventPresentation {
               'Message');
       final address =
           contact.contactName ??
+          payload['from']?.toString() ??
           payload['address']?.toString() ??
           payload['sender']?.toString() ??
           'Unknown';
@@ -231,6 +235,7 @@ class EventPresentation {
     }
     if (type.contains('message') || type.contains('notification')) {
       final body =
+          payload['text']?.toString() ??
           payload['body']?.toString() ??
           payload['preview']?.toString() ??
           'Notification';

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
 import 'package:spy_love/app/core/widgets/app_card.dart';
@@ -57,7 +58,7 @@ class _SafeZonesCardState extends State<SafeZonesCard> {
     String? deviceId =
         dashboard.devices.isEmpty ? null : dashboard.devices.first.id;
 
-    final created = await showModalBottomSheet<bool>(
+    final created = await showSpySheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {

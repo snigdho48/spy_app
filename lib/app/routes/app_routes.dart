@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/storage/token_storage.dart';
 import 'package:spy_love/app/modules/audit/views/audit_log_view.dart';
 import 'package:spy_love/app/modules/auth/controllers/auth_controller.dart';
@@ -32,38 +33,38 @@ abstract final class AppRoutes {
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case pairing:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const PairingStartView(),
         );
       case pairingInitiate:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const PairingInitiateView(),
         );
       case pairingComplete:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const PairingCompleteView(),
         );
       case permissionSetup:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const PermissionSetupView(),
         );
       case subscriptions:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const SubscriptionPlansView(),
         );
       case audit:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const AuditLogView(),
         );
       case deviceDetail:
         final device = settings.arguments as DeviceModel;
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (context) => ChangeNotifierProvider(
             create: (ctx) => DeviceDetailController(
@@ -76,12 +77,12 @@ abstract final class AppRoutes {
           ),
         );
       case eventDetail:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => EventDetailView(args: settings.arguments as Map<String, dynamic>? ?? {}),
         );
       default:
-        return MaterialPageRoute(
+        return SpyPageRoute(
           settings: settings,
           builder: (_) => const AuthGate(),
         );

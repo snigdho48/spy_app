@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 
 abstract final class AppNavigator {
   static final GlobalKey<NavigatorState> key = GlobalKey<NavigatorState>();
@@ -13,7 +14,7 @@ abstract final class AppNavigator {
 
   static Future<T?> off<T extends Object?>(Widget page) {
     return key.currentState!.pushReplacement(
-      MaterialPageRoute<T>(builder: (_) => page),
+      SpyPageRoute<T>(builder: (_) => page),
     );
   }
 

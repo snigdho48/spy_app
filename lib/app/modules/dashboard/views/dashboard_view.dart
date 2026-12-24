@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/responsive_scaffold.dart';
 import 'package:spy_love/app/modules/dashboard/views/account_tab.dart';
@@ -73,7 +74,7 @@ class _DashboardViewState extends State<DashboardView> {
     ];
 
     final body = ScaledTextScope(
-      child: IndexedStack(index: _index, children: pages),
+      child: SpyTabHost(index: _index, children: pages),
     );
 
     if (useRail) {

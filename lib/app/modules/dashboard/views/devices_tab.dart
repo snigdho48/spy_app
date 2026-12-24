@@ -52,7 +52,9 @@ class DevicesTab extends StatelessWidget {
                     Text('Consent status', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 2),
                     Text(
-                      '${controller.activeDeviceCount} sharing active • ${controller.attentionCount == 0 ? 'no issues' : '${controller.attentionCount} need review'}',
+                      !controller.permissions.allGranted
+                          ? '${controller.activeDeviceCount} sharing active • permissions needed'
+                          : '${controller.activeDeviceCount} sharing active • ${controller.attentionCount == 0 ? 'no issues' : '${controller.attentionCount} need review'}',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: context.tokens.secondaryText,
                           ),
@@ -61,9 +63,13 @@ class DevicesTab extends StatelessWidget {
                 ),
               ),
               StatusBadge(
-                label: controller.attentionCount == 0 ? 'Consented' : 'Review',
-                tone: controller.attentionCount == 0 ? StatusTone.success : StatusTone.warning,
-                pulse: controller.attentionCount == 0,
+                label: controller.attentionCount == 0 && controller.permissions.allGranted
+                    ? 'Consented'
+                    : 'Review',
+                tone: controller.attentionCount == 0 && controller.permissions.allGranted
+                    ? StatusTone.success
+                    : StatusTone.warning,
+                pulse: controller.attentionCount == 0 && controller.permissions.allGranted,
               ),
             ],
           ),
@@ -95,13 +101,15 @@ class DevicesTab extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 12),
-        AppButton(
-          label: 'Pair device',
-          icon: Icons.add,
-          variant: AppButtonVariant.secondary,
-          onPressed: onPair,
-        ),
+        if (controller.devices.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Pair device',
+            icon: Icons.add,
+            variant: AppButtonVariant.secondary,
+            onPressed: onPair,
+          ),
+        ],
       ],
     );
   }

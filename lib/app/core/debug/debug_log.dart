@@ -1,9 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
+import 'package:spy_love/app/core/debug/debug_log_stub.dart'
+    if (dart.library.io) 'package:spy_love/app/core/debug/debug_log_io.dart';
 
-/// Debug session logger — writes NDJSON to workspace log file.
+/// Debug session logger — writes NDJSON to a workspace log file on IO platforms.
 abstract final class DebugLog {
   static const _sessionId = '5dd7fc';
   static const _logPath = r'D:\Spy_LOve\debug-5dd7fc.log';
@@ -27,14 +26,8 @@ abstract final class DebugLog {
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     };
 
-    // #region agent log
     try {
-      File(_logPath).writeAsStringSync(
-        '${jsonEncode(entry)}\n',
-        mode: FileMode.append,
-        flush: true,
-      );
+      writeDebugLogLine(_logPath, entry);
     } catch (_) {}
-    // #endregion
   }
 }

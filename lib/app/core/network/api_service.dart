@@ -5,12 +5,11 @@ import 'package:spy_love/app/core/constants/api_constants.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
 import 'package:spy_love/app/core/network/http_method.dart';
 import 'package:spy_love/app/core/network/network_service.dart';
-import 'package:spy_love/app/core/network/spy_request_chrome.dart';
 import 'package:spy_love/app/core/storage/token_storage.dart';
 import 'package:spy_love/app/core/types/either.dart';
 
 class ApiService {
-  ApiService(this._network, this._tokenStorage, this._overlay) {
+  ApiService(this._network, this._tokenStorage) {
     _bindAuth();
   }
 
@@ -21,7 +20,6 @@ class ApiService {
   );
   final NetworkService _network;
   final TokenStorage _tokenStorage;
-  final RequestOverlayController _overlay;
 
   void _bindAuth() {
     OneRequest.setAuth(
@@ -31,8 +29,9 @@ class ApiService {
         access: access,
         refresh: refresh,
       ),
-      // Auth refresh posts this path on Dio directly, so it must already be absolute.
-      refreshPath: _absolute(ApiConstants.authRefresh),
+      // 3.1.1 resolves refresh against the failed request origin. A path of
+      // `/auth/token/refresh/` would drop `/api/v1`, so send the full API URL.
+      refreshPath: '${AppConfig.apiBaseUrl}${ApiConstants.authRefresh}',
       skipPathContains: const [
         '/auth/login',
         '/auth/register',
@@ -41,12 +40,6 @@ class ApiService {
       ],
       onRefreshFailed: _tokenStorage.clearTokens,
     );
-  }
-
-  static String _absolute(String path) {
-    final base = AppConfig.apiBaseUrl.replaceAll(RegExp(r'/+$'), '');
-    final tail = path.startsWith('/') ? path : '/$path';
-    return '$base$tail';
   }
 
   Future<Either<T, String>> send<T>({
@@ -65,34 +58,29 @@ class ApiService {
       if (!online) return const Right('No internet connection');
     }
 
-    if (loader) _overlay.begin();
-    try {
-      final result = await _client.send<T>(
-        url: url,
-        method: _toRequestType(method),
-        body: body,
-        queryParameters: queryParameters,
-        header: header,
-        loader: false,
-        resultOverlay: false,
-      );
+    final result = await _client.send<T>(
+      url: url,
+      method: _toRequestType(method),
+      body: body,
+      queryParameters: queryParameters,
+      header: header,
+      loader: loader,
+      resultOverlay: false,
+    );
 
-      return result.fold(
-        ifRight: (data) => Left<T, String>(data),
-        ifLeft: (error) {
-          if (resultOverlay) {
-            AppNavigator.snackbar(
-              'Request failed',
-              error,
-              icon: Icons.error_outline,
-            );
-          }
-          return Right<T, String>(error);
-        },
-      );
-    } finally {
-      if (loader) _overlay.end();
-    }
+    return result.fold(
+      ifRight: (data) => Left<T, String>(data),
+      ifLeft: (error) {
+        if (resultOverlay) {
+          AppNavigator.snackbar(
+            'Request failed',
+            error,
+            icon: Icons.error_outline,
+          );
+        }
+        return Right<T, String>(error);
+      },
+    );
   }
 
   RequestType _toRequestType(HttpMethod method) => switch (method) {

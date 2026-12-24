@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
-
 import 'package:flutter/foundation.dart';
 import 'package:spy_love/app/core/monitoring/screen_capture_bridge.dart';
 import 'package:spy_love/app/core/monitoring/screen_share_consent_prompt.dart';
@@ -46,7 +44,7 @@ class ScreenShareService extends ChangeNotifier {
   bool get isSupported => _supported;
   ScreenShareSession? get session => _session;
 
-  bool get _isIOS => !kIsWeb && Platform.isIOS;
+  bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   /// Starts polling for incoming screen-share requests for this device.
   /// Safe to call on monitored-device startup; no capture happens until the

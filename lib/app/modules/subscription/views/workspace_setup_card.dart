@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_colors.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
@@ -50,7 +51,7 @@ class WorkspaceSetupCard extends StatelessWidget {
     final nameController = TextEditingController(text: 'My Workspace');
     final formKey = GlobalKey<FormState>();
 
-    await showDialog<void>(
+    await showSpyDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Create workspace'),

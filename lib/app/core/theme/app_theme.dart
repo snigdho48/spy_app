@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_colors.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 
@@ -134,6 +135,16 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SpyPageTransitionsBuilder(),
+          TargetPlatform.iOS: SpyPageTransitionsBuilder(),
+          TargetPlatform.macOS: SpyPageTransitionsBuilder(),
+          TargetPlatform.windows: SpyPageTransitionsBuilder(),
+          TargetPlatform.linux: SpyPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: SpyPageTransitionsBuilder(),
+        },
+      ),
       scaffoldBackgroundColor: tokens.background,
       canvasColor: tokens.background,
       textTheme: textTheme,

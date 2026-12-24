@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:one_request/one_request.dart';
 import 'package:spy_love/app/core/config/app_config.dart';
+import 'package:spy_love/app/core/constants/api_constants.dart';
 import 'package:spy_love/app/core/storage/token_storage.dart';
 
 /// Per-session WebSocket transport for live screen frames via
@@ -16,6 +18,13 @@ class ScreenStreamClient {
 
   final TokenStorage _tokens;
   OneSocket? _socket;
+  String? _sessionWsPath;
+  void Function(Map<String, dynamic> frame)? _onFrame;
+  void Function(Map<String, dynamic> signal)? _onSignal;
+  void Function()? _onClosed;
+  bool _closed = true;
+  int _generation = 0;
+  Timer? _reconnectTimer;
 
   bool get isConnected => _socket?.state == SocketState.connected;
 
@@ -33,10 +42,31 @@ class ScreenStreamClient {
     void Function()? onClosed,
   }) async {
     await close();
-    final token = await _tokens.getAccessToken();
-    if (token == null || token.isEmpty) return false;
+    _sessionWsPath = sessionWsPath;
+    _onFrame = onFrame;
+    _onSignal = onSignal;
+    _onClosed = onClosed;
+    _closed = false;
+    return _connect();
+  }
 
-    final uri = Uri.parse(AppConfig.screenWsUrl(sessionWsPath)).replace(
+  Future<bool> _connect() async {
+    final generation = ++_generation;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    await _closeSocket();
+    if (_closed || generation != _generation) return false;
+
+    await _refreshAccessToken();
+    if (_closed || generation != _generation) return false;
+
+    final token = await _tokens.getAccessToken();
+    final path = _sessionWsPath;
+    if (token == null || token.isEmpty || path == null || path.isEmpty) {
+      return false;
+    }
+
+    final uri = Uri.parse(AppConfig.screenWsUrl(path)).replace(
       queryParameters: {'token': token},
     );
 
@@ -49,18 +79,45 @@ class ScreenStreamClient {
         final map = Map<String, dynamic>.from(message);
         switch (map['type']) {
           case 'screen.frame':
-            onFrame?.call(map);
+            _onFrame?.call(map);
             break;
           case 'screen.signal':
-            onSignal?.call(map);
+            _onSignal?.call(map);
+            break;
+          case 'screen.closed':
+            _onClosed?.call();
             break;
         }
       },
       onState: (state) {
-        if (state == SocketState.disconnected) onClosed?.call();
+        if (state != SocketState.disconnected) return;
+        if (_closed || generation != _generation) return;
+        _scheduleReconnect(generation);
       },
     );
     return true;
+  }
+
+  void _scheduleReconnect(int generation) {
+    if (_reconnectTimer != null) return;
+    _reconnectTimer = Timer(const Duration(seconds: 2), () {
+      _reconnectTimer = null;
+      if (_closed || generation != _generation) return;
+      unawaited(_connect());
+    });
+  }
+
+  Future<void> _refreshAccessToken() async {
+    final client = OneRequest(
+      baseUrl: AppConfig.apiBaseUrl,
+      headers: AppConfig.defaultHeaders,
+    );
+    await client.send<Map<String, dynamic>>(
+      url: ApiConstants.authMe,
+      method: RequestType.GET,
+      loader: false,
+      resultOverlay: false,
+    );
   }
 
   /// Publisher-only: push one JPEG frame (base64) with its dimensions.
@@ -90,6 +147,18 @@ class ScreenStreamClient {
   }
 
   Future<void> close() async {
+    _closed = true;
+    _generation++;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _sessionWsPath = null;
+    _onFrame = null;
+    _onSignal = null;
+    _onClosed = null;
+    await _closeSocket();
+  }
+
+  Future<void> _closeSocket() async {
     final socket = _socket;
     _socket = null;
     if (socket != null) {

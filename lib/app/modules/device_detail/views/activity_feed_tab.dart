@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 import 'package:spy_love/app/core/theme/app_tokens.dart';
 import 'package:spy_love/app/core/widgets/adaptive_metric_row.dart';
 import 'package:spy_love/app/core/widgets/app_button.dart';
@@ -143,6 +144,8 @@ class _ActivityFeedTabState extends State<ActivityFeedTab> {
     final text = [
       p['preview'],
       p['body'],
+      p['text'],
+      p['title'],
       p['message'],
       p['keyword'],
       p['tags'],
@@ -171,7 +174,7 @@ class _ActivityFeedTabState extends State<ActivityFeedTab> {
   Future<void> _openKeywordManager(BuildContext context) async {
     final repo = context.read<KeywordRepository>();
     final controller = TextEditingController();
-    await showModalBottomSheet<void>(
+    await showSpySheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {

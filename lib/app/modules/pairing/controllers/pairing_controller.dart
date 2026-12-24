@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'dart:io' show Platform;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:spy_love/app/core/monitoring/monitored_device_storage.dart';
@@ -28,6 +26,7 @@ class PairingController extends ChangeNotifier {
   ) {
     deviceName = defaultDeviceName;
     deviceNameController = TextEditingController(text: defaultDeviceName);
+    pairingCodeController = TextEditingController();
     unawaited(_resumePendingWatch());
   }
 
@@ -54,6 +53,8 @@ class PairingController extends ChangeNotifier {
     'network',
     'app_usage',
     'device_info',
+    'notifications',
+    'screen',
   };
   bool useScanner = false;
 
@@ -63,18 +64,26 @@ class PairingController extends ChangeNotifier {
   String? _watchedDeviceId;
 
   late final TextEditingController deviceNameController;
+  late final TextEditingController pairingCodeController;
+
+  bool get canScanQr {
+    if (kIsWeb) return true;
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+  }
 
   String get defaultDeviceName {
     if (kIsWeb) return 'Web browser';
-    if (!kIsWeb && Platform.isAndroid) return 'Android phone';
-    if (!kIsWeb && Platform.isIOS) return 'iPhone';
+    if (defaultTargetPlatform == TargetPlatform.android) return 'Android phone';
+    if (defaultTargetPlatform == TargetPlatform.iOS) return 'iPhone';
     return 'My device';
   }
 
   String get platform {
     if (kIsWeb) return 'web';
-    if (!kIsWeb && Platform.isAndroid) return 'android';
-    if (!kIsWeb && Platform.isIOS) return 'ios';
+    if (defaultTargetPlatform == TargetPlatform.android) return 'android';
+    if (defaultTargetPlatform == TargetPlatform.iOS) return 'ios';
     return 'other';
   }
 
@@ -99,7 +108,7 @@ class PairingController extends ChangeNotifier {
     _activationHandled = false;
     notifyListeners();
 
-    final granted = await _permissionService.requestMonitoringPermissions();
+    final granted = await _permissionService.requestSetupPermissions();
     if (!granted) {
       isLoading = false;
       errorMessage = 'Grant permissions so this device can be monitored.';
@@ -245,23 +254,43 @@ class PairingController extends ChangeNotifier {
     );
   }
 
-  void applyScannedPayload(String raw) {
+  bool applyScannedPayload(String raw) {
     final uri = Uri.tryParse(raw);
     if (uri != null && uri.scheme == 'spylove' && uri.host == 'pair') {
       final code = uri.queryParameters['code'];
       if (code != null && code.isNotEmpty) {
-        pairingCodeInput = _normalizePairingCode(code);
-        useScanner = false;
-        notifyListeners();
-        return;
+        final normalized = _normalizePairingCode(code);
+        if (_isPairingCode(normalized)) {
+          _setPairingCode(normalized, closeScanner: true);
+          return true;
+        }
       }
     }
 
-    pairingCodeInput = _normalizePairingCode(raw);
-    if (pairingCodeInput.isNotEmpty) {
-      useScanner = false;
+    final normalized = _normalizePairingCode(raw);
+    if (_isPairingCode(normalized)) {
+      _setPairingCode(normalized, closeScanner: true);
+      return true;
     }
+    errorMessage = 'That QR code is not a Spy Love pairing code.';
     notifyListeners();
+    return false;
+  }
+
+  void _setPairingCode(String code, {bool closeScanner = false}) {
+    pairingCodeInput = code;
+    pairingCodeController.value = TextEditingValue(
+      text: code,
+      selection: TextSelection.collapsed(offset: code.length),
+    );
+    if (closeScanner) useScanner = false;
+    errorMessage = '';
+    notifyListeners();
+  }
+
+  bool _isPairingCode(String value) {
+    final cleaned = value.trim().toUpperCase().replaceAll('-', '');
+    return cleaned.length == 6 && RegExp(r'^[A-Z0-9]+$').hasMatch(cleaned);
   }
 
   void setUseScanner(bool value) {
@@ -296,6 +325,7 @@ class PairingController extends ChangeNotifier {
   void dispose() {
     _stopActivationWatch();
     deviceNameController.dispose();
+    pairingCodeController.dispose();
     super.dispose();
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spy_love/app/core/navigation/app_navigator.dart';
+import 'package:spy_love/app/core/navigation/app_transitions.dart';
 
 /// In-app consent gate shown on the MONITORED device before any screen capture
 /// begins.
@@ -22,7 +23,7 @@ Future<bool> showScreenShareConsentPrompt({
       ? deviceName
       : 'this device';
 
-  final allowed = await showDialog<bool>(
+  final allowed = await showSpyDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(

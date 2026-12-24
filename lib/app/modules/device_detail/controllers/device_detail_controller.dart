@@ -78,7 +78,12 @@ class DeviceDetailController extends ChangeNotifier {
   int get uniqueSmsSenders {
     final senders = <String>{};
     for (final e in sms) {
-      final id = (e.payload['number'] ?? e.payload['address'] ?? e.payload['phone'] ?? '').toString();
+      final id = (e.payload['from'] ??
+              e.payload['number'] ??
+              e.payload['address'] ??
+              e.payload['phone'] ??
+              '')
+          .toString();
       if (id.isNotEmpty) senders.add(id);
     }
     return senders.length;

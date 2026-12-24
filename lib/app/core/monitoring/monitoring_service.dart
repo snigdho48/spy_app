@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:call_log/call_log.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:one_request/one_request.dart';
 import 'package:spy_love/app/core/monitoring/collectors_bridge.dart';
+import 'package:spy_love/app/core/monitoring/event_upload_queue.dart';
 import 'package:spy_love/app/core/monitoring/geofence_math.dart';
 import 'package:spy_love/app/core/monitoring/monitored_device_storage.dart';
 import 'package:spy_love/app/core/monitoring/notification_bridge.dart';
@@ -40,6 +41,7 @@ class MonitoringService {
   final ScreenShareService? _screenShare;
   final ScreenStreamClient? _screenStream;
   Timer? _syncTimer;
+  StreamSubscription<ConnectivityStatus>? _connectivitySub;
   StreamSubscription<Map<String, dynamic>>? _notificationSub;
   StreamSubscription<Position>? _locationSub;
   StreamSubscription<Map<String, dynamic>>? _simSub;
@@ -68,6 +70,14 @@ class MonitoringService {
   String? _lastBatteryKey;
   String? _lastNetworkKey;
 
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _isMobile =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   Future<void> bootstrap() async {
     final deviceId = await MonitoredDeviceStorage.getDeviceId();
     if (deviceId == null || deviceId.isEmpty) return;
@@ -75,7 +85,10 @@ class MonitoringService {
   }
 
   Future<void> start(String deviceId) async {
-    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS)) return;
+    if (!_isMobile) return;
+    if (_activeDeviceId != null) {
+      await stop();
+    }
 
     _activeDeviceId = deviceId;
     await MonitoredDeviceStorage.saveDeviceId(deviceId);
@@ -87,6 +100,8 @@ class MonitoringService {
       screenShare.watchForRequests(deviceId, screenStream);
     }
 
+    _listenForReconnect();
+    await _flushQueuedEvents();
     await _requestDataPermissions();
     await _startLocationTracking();
     await _startSimTracking();
@@ -95,7 +110,7 @@ class MonitoringService {
     _syncTimer?.cancel();
     _syncTimer = Timer.periodic(const Duration(minutes: 2), (_) => _syncAll());
 
-    if (Platform.isAndroid) {
+    if (_isAndroid) {
       await _listenNotifications();
     }
   }
@@ -103,6 +118,8 @@ class MonitoringService {
   Future<void> stop() async {
     _syncTimer?.cancel();
     _syncTimer = null;
+    await _connectivitySub?.cancel();
+    _connectivitySub = null;
     await _notificationSub?.cancel();
     _notificationSub = null;
     await _locationSub?.cancel();
@@ -117,25 +134,23 @@ class MonitoringService {
   }
 
   Future<void> _requestDataPermissions() async {
+    for (final item in AppPermission.monitoring) {
+      await item.permission.request();
+    }
     for (final item in AppPermission.dataCollection) {
       await item.permission.request();
     }
 
-    final location = AppPermission.monitoring.firstWhere((p) => p.scope == 'location');
-    await location.permission.request();
-    if (Platform.isAndroid) {
+    if (_isMobile) {
       await Permission.locationAlways.request();
     }
 
-    if (Platform.isAndroid) {
-      final enabled = await NotificationBridge.isNotificationAccessEnabled();
-      if (!enabled) {
+    if (_isAndroid) {
+      await Permission.ignoreBatteryOptimizations.request();
+      if (!await NotificationBridge.isNotificationAccessEnabled()) {
         await NotificationBridge.openNotificationAccessSettings();
       }
-
-      // Usage Access is a special/settings permission (PACKAGE_USAGE_STATS).
-      final usageEnabled = await CollectorsBridge.isUsageAccessEnabled();
-      if (!usageEnabled) {
+      if (!await CollectorsBridge.isUsageAccessEnabled()) {
         await CollectorsBridge.openUsageAccessSettings();
       }
     }
@@ -346,6 +361,7 @@ class MonitoringService {
       debugPrint('Sharing paused until $_pausedUntil — dropping upload cycle');
       return;
     }
+    await _flushQueuedEvents();
     await _refreshSafeZones(force: true);
     await _uploadCurrentPosition();
     await _syncSim();
@@ -419,7 +435,7 @@ class MonitoringService {
   }
 
   Future<void> _syncBattery() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
 
     try {
       final status = await CollectorsBridge.getBatteryStatus();
@@ -460,7 +476,7 @@ class MonitoringService {
   }
 
   Future<void> _syncNetwork() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
 
     try {
       final status = await CollectorsBridge.getNetworkStatus();
@@ -497,7 +513,7 @@ class MonitoringService {
   }
 
   Future<void> _syncDeviceInfo() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
 
     try {
       final now = DateTime.now();
@@ -537,7 +553,7 @@ class MonitoringService {
   }
 
   Future<void> _syncAppUsage() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
 
     try {
       if (!await CollectorsBridge.isUsageAccessEnabled()) return;
@@ -571,7 +587,7 @@ class MonitoringService {
   }
 
   Future<void> _startSimTracking() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     if (!await Permission.phone.isGranted) return;
 
     await _simSub?.cancel();
@@ -590,7 +606,7 @@ class MonitoringService {
   }
 
   Future<void> _syncSim() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     if (!await Permission.phone.isGranted) return;
     await _processSimCards(await SimBridge.getSimCards());
   }
@@ -692,7 +708,7 @@ class MonitoringService {
   }
 
   Future<void> _syncCallLog() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     if (!await Permission.phone.isGranted) return;
 
     try {
@@ -719,8 +735,10 @@ class MonitoringService {
       }
 
       if (batch.isNotEmpty) {
-        await _upload(batch);
-        _lastCallSync = DateTime.now();
+        final uploaded = await _upload(batch);
+        if (uploaded) {
+          _lastCallSync = DateTime.now();
+        }
       }
     } catch (e) {
       debugPrint('Call log sync failed: $e');
@@ -739,7 +757,7 @@ class MonitoringService {
   }
 
   Future<void> _syncSms() async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     if (!await Permission.sms.isGranted) return;
 
     try {
@@ -764,22 +782,76 @@ class MonitoringService {
       }).toList();
 
       if (batch.isNotEmpty) {
-        await _upload(batch);
-        _lastSmsSync = DateTime.now();
+        final uploaded = await _upload(batch);
+        if (uploaded) {
+          _lastSmsSync = DateTime.now();
+        }
       }
     } catch (e) {
       debugPrint('SMS sync failed: $e');
     }
   }
 
-  Future<void> _upload(List<Map<String, dynamic>> events) async {
+  void _listenForReconnect() {
+    _connectivitySub ??= OneRequest.connectivity.listen((status) {
+      if (status.online) {
+        unawaited(_flushQueuedEvents());
+      }
+    });
+  }
+
+  Future<void> _flushQueuedEvents() async {
+    if (isSharingPaused) return;
+    final pending = await EventUploadQueue.load();
+    if (pending.isEmpty) return;
+
+    final remaining = <Map<String, dynamic>>[];
+    var flushing = true;
+    for (final batch in pending) {
+      if (!flushing) {
+        remaining.add(batch);
+        continue;
+      }
+      final deviceId = batch['device_id']?.toString() ?? '';
+      final rawEvents = batch['events'];
+      if (deviceId.isEmpty || rawEvents is! List || rawEvents.isEmpty) {
+        continue;
+      }
+      final events = rawEvents
+          .whereType<Map>()
+          .map((event) => Map<String, dynamic>.from(event))
+          .toList();
+      final uploaded = await _uploadNow(deviceId, events);
+      if (!uploaded) {
+        remaining.add(batch);
+        flushing = false;
+      }
+    }
+    await EventUploadQueue.replaceAll(remaining);
+  }
+
+  Future<bool> _upload(List<Map<String, dynamic>> events) async {
     final deviceId = _activeDeviceId;
-    if (deviceId == null || events.isEmpty) return;
+    if (deviceId == null || events.isEmpty) return false;
     if (isSharingPaused) {
       debugPrint('Dropping ${events.length} queued events — sharing paused');
-      return;
+      return false;
     }
 
+    final uploaded = await _uploadNow(deviceId, events);
+    if (uploaded) return true;
+    if (isSharingPaused) return false;
+
+    await EventUploadQueue.enqueue(deviceId: deviceId, events: events);
+    debugPrint('Queued ${events.length} events for later upload');
+    return true;
+  }
+
+  Future<bool> _uploadNow(
+    String deviceId,
+    List<Map<String, dynamic>> events,
+  ) async {
+    var uploaded = true;
     for (var i = 0; i < events.length; i += 50) {
       final chunk = events.sublist(i, i + 50 > events.length ? events.length : i + 50);
       final result = await _events.uploadBatch(deviceId: deviceId, events: chunk);
@@ -797,11 +869,15 @@ class MonitoringService {
               resumesInSeconds:
                   until?.toUtc().difference(DateTime.now().toUtc()).inSeconds,
             );
+            uploaded = false;
           }
         },
-        (_) {},
+        (_) {
+          uploaded = false;
+        },
       );
-      if (isSharingPaused) break;
+      if (!uploaded || isSharingPaused) break;
     }
+    return uploaded;
   }
 }
