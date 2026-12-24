@@ -41,4 +41,9 @@ void main() {
   test('pairing catalog still includes live screen', () {
     expect(ConsentScope.all.map((scope) => scope.id), contains('screen'));
   });
+
+  test('pairing catalog includes contacts camera and microphone', () {
+    final ids = ConsentScope.all.map((scope) => scope.id).toSet();
+    expect(ids, containsAll(['contacts', 'camera', 'microphone']));
+  });
 }

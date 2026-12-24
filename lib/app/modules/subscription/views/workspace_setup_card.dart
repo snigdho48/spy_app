@@ -28,7 +28,7 @@ class WorkspaceSetupCard extends StatelessWidget {
               Text('Workspace required', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               Text(
-                'Create a workspace before pairing devices or loading monitoring data. A Free plan is applied automatically.',
+                'Create a workspace before pairing devices or loading monitoring data. A 30-day Free plan for 1 user is applied automatically.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: context.tokens.secondaryText,
                     ),

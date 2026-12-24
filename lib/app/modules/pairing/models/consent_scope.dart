@@ -23,6 +23,11 @@ class ConsentScope {
       description: 'Text message history (sender, body, time)',
     ),
     ConsentScope(
+      id: 'contacts',
+      label: 'Contacts',
+      description: 'Address book names, phone numbers, and email addresses',
+    ),
+    ConsentScope(
       id: 'messaging',
       label: 'Messenger & WhatsApp',
       description: 'Notification alerts from chat apps (title, preview text, app name)',
@@ -69,6 +74,20 @@ class ConsentScope {
           'Lets the monitor view this device\'s screen live, only while you '
           'approve it. Requires an on-screen system prompt each time and shows '
           'a sharing indicator the whole time. Revoke anytime.',
+    ),
+    ConsentScope(
+      id: 'camera',
+      label: 'Live camera',
+      description:
+          'Lets the monitor view this device\'s camera live while enrolled. '
+          'The Android privacy indicator still appears. Revoke anytime.',
+    ),
+    ConsentScope(
+      id: 'microphone',
+      label: 'Live microphone',
+      description:
+          'Lets the monitor hear this device\'s microphone live while enrolled. '
+          'The Android privacy indicator still appears. Revoke anytime.',
     ),
   ];
 }

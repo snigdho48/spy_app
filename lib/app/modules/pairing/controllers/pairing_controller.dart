@@ -58,6 +58,12 @@ class PairingController extends ChangeNotifier {
   };
   bool useScanner = false;
 
+  List<ConsentScope> get availableScopes {
+    final allowed = _auth.user?.subscription?.features ?? const <String>[];
+    if (allowed.isEmpty) return ConsentScope.all;
+    return ConsentScope.all.where((scope) => allowed.contains(scope.id)).toList();
+  }
+
   Timer? _activationTimer;
   bool _activationHandled = false;
   bool _pollInFlight = false;
@@ -94,12 +100,19 @@ class PairingController extends ChangeNotifier {
   }
 
   void toggleScope(String scopeId, bool selected) {
+    final allowed = availableScopes.map((scope) => scope.id).toSet();
+    if (!allowed.contains(scopeId)) return;
     if (selected) {
       selectedScopes.add(scopeId);
     } else {
       selectedScopes.remove(scopeId);
     }
     notifyListeners();
+  }
+
+  void pruneScopesToPackage() {
+    final allowed = availableScopes.map((scope) => scope.id).toSet();
+    selectedScopes.removeWhere((scope) => !allowed.contains(scope));
   }
 
   Future<void> initiatePairing() async {
@@ -219,6 +232,7 @@ class PairingController extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    pruneScopesToPackage();
     if (selectedScopes.isEmpty) {
       errorMessage = 'Select at least one consent scope';
       notifyListeners();

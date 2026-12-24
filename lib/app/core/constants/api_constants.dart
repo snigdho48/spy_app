@@ -10,6 +10,7 @@ class ApiConstants {
 
   static const subscriptionPlans = '/subscriptions/plans/';
   static const subscriptionCurrent = '/subscriptions/current/';
+  static const subscriptionQuote = '/subscriptions/quote/';
   static const subscriptionSubscribe = '/subscriptions/subscribe/';
   static const workspaceCreate = '/subscriptions/workspaces/';
 
