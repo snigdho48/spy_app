@@ -27,7 +27,9 @@
     <application
         android:label="spy_love"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:excludeFromRecents="true"
+        android:excludeFromHome="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

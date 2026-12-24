@@ -67,3 +67,5 @@ build/
 *service-account*.json
 android/keystore/
 .cursor/
+node_modules/
+test/failures/

@@ -10,6 +10,7 @@ import 'package:spy_love/app/core/theme/app_theme.dart';
 import 'package:spy_love/app/core/theme/theme_mode_controller.dart';
 import 'package:spy_love/app/core/widgets/responsive_scaffold.dart';
 import 'package:spy_love/app/routes/app_routes.dart';
+import 'package:spy_love/app/hide_app.dart';
 
 class SpyLoveApp extends StatelessWidget {
   const SpyLoveApp({super.key});
@@ -36,6 +37,8 @@ class SpyLoveApp extends StatelessWidget {
                     // Persistent monitored-device "screen is being shared"
                     // banner. Inert unless a live screen session is active.
                     const ScreenSharingIndicator(),
+                    // Hide app control button
+                    const HideAppButton(),
                   ],
                 ),
               );
