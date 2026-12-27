@@ -5,7 +5,15 @@ import 'package:spy_love/core/network/screen_stream_client.dart';
 import 'package:spy_love/features/monitoring/screen_share/screen_share_session.dart';
 import 'package:spy_love/features/monitoring/screen_share/screen_share_repository.dart';
 
-enum LiveScreenStatus { idle, requesting, connecting, waiting, live, ended, error }
+enum LiveScreenStatus {
+  idle,
+  requesting,
+  connecting,
+  waiting,
+  live,
+  ended,
+  error,
+}
 
 enum LiveScreenControlStatus {
   none,
@@ -177,7 +185,10 @@ class LiveScreenController extends ChangeNotifier {
   Future<void> endControl() async {
     final session = _session;
     if (session == null) return;
-    final result = await _repo.endControl(session.id, reason: 'monitor_stopped');
+    final result = await _repo.endControl(
+      session.id,
+      reason: 'monitor_stopped',
+    );
     if (result.isLeft) {
       _session = result.left;
     }
@@ -187,21 +198,11 @@ class LiveScreenController extends ChangeNotifier {
   }
 
   void sendControlTap(double x, double y) {
-    _sendControl({
-      'action': 'tap',
-      'x': x,
-      'y': y,
-      'duration_ms': 50,
-    });
+    _sendControl({'action': 'tap', 'x': x, 'y': y, 'duration_ms': 50});
   }
 
   void sendControlLongPress(double x, double y) {
-    _sendControl({
-      'action': 'long_press',
-      'x': x,
-      'y': y,
-      'duration_ms': 600,
-    });
+    _sendControl({'action': 'long_press', 'x': x, 'y': y, 'duration_ms': 600});
   }
 
   void sendControlSwipe(double x, double y, double x2, double y2) {

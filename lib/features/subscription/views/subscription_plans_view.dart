@@ -58,8 +58,10 @@ class SubscriptionPlansView extends StatelessWidget {
                   const SizedBox(height: 24),
                   _MembersCard(controller: controller),
                 ],
-                if (controller.wizardStep == 1) _FeatureStep(controller: controller),
-                if (controller.wizardStep == 2) _SeatStep(controller: controller),
+                if (controller.wizardStep == 1)
+                  _FeatureStep(controller: controller),
+                if (controller.wizardStep == 2)
+                  _SeatStep(controller: controller),
               ],
             ),
     );
@@ -155,7 +157,9 @@ class _CurrentPlanCard extends StatelessWidget {
           StatusBadge(
             label: info.paymentRequired
                 ? 'Payment pending'
-                : (info.trialExpired || info.paidExpired ? 'Inactive' : 'Current'),
+                : (info.trialExpired || info.paidExpired
+                      ? 'Inactive'
+                      : 'Current'),
             tone: info.paymentRequired || info.trialExpired || info.paidExpired
                 ? StatusTone.warning
                 : StatusTone.success,
@@ -275,7 +279,9 @@ class _FeatureStep extends StatelessWidget {
               child: Row(
                 children: [
                   Checkbox(
-                    value: controller.selectedFeatureCodes.contains(feature.code),
+                    value: controller.selectedFeatureCodes.contains(
+                      feature.code,
+                    ),
                     onChanged: (_) => controller.toggleFeature(feature.code),
                   ),
                   Expanded(
@@ -288,9 +294,8 @@ class _FeatureStep extends StatelessWidget {
                         ),
                         Text(
                           feature.description,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.tokens.secondaryText,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.tokens.secondaryText),
                         ),
                       ],
                     ),
@@ -351,7 +356,9 @@ class _SeatStep extends StatelessWidget {
                   IconButton(
                     onPressed: isFree
                         ? null
-                        : () => controller.setSeats(controller.monitoredSeats - 1),
+                        : () => controller.setSeats(
+                            controller.monitoredSeats - 1,
+                          ),
                     icon: const Icon(Icons.remove_circle_outline),
                   ),
                   Text(
@@ -361,7 +368,9 @@ class _SeatStep extends StatelessWidget {
                   IconButton(
                     onPressed: isFree
                         ? null
-                        : () => controller.setSeats(controller.monitoredSeats + 1),
+                        : () => controller.setSeats(
+                            controller.monitoredSeats + 1,
+                          ),
                     icon: const Icon(Icons.add_circle_outline),
                   ),
                   const Spacer(),
@@ -389,7 +398,9 @@ class _SeatStep extends StatelessWidget {
         AppButton(
           label: isFree ? 'Start Free plan' : 'Request monthly package',
           loading: controller.isSubmitting,
-          onPressed: controller.isSubmitting ? null : controller.subscribeSelected,
+          onPressed: controller.isSubmitting
+              ? null
+              : controller.subscribeSelected,
         ),
       ],
     );
@@ -422,7 +433,10 @@ class _MembersCardState extends State<_MembersCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Workspace members', style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            'Workspace members',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 4),
           Text(
             '${widget.controller.members.length} of $maxMembers seats used',
@@ -455,7 +469,8 @@ class _MembersCardState extends State<_MembersCard> {
           const SizedBox(height: 8),
           AppButton(
             label: 'Invite member',
-            onPressed: () => widget.controller.inviteMember(_email.text.trim(), _role),
+            onPressed: () =>
+                widget.controller.inviteMember(_email.text.trim(), _role),
           ),
         ],
       ),

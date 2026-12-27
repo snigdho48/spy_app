@@ -266,14 +266,20 @@ class _ApprovalForm extends StatelessWidget {
                   enabled: controller.selectedScopes.contains(
                     controller.availableScopes[i].id,
                   ),
-                  onChanged: (checked) =>
-                      controller.toggleScope(controller.availableScopes[i].id, checked),
+                  onChanged: (checked) => controller.toggleScope(
+                    controller.availableScopes[i].id,
+                    checked,
+                  ),
                   statusLabel:
-                      controller.selectedScopes.contains(controller.availableScopes[i].id)
+                      controller.selectedScopes.contains(
+                        controller.availableScopes[i].id,
+                      )
                       ? 'Consented'
                       : 'Off',
                   statusTone:
-                      controller.selectedScopes.contains(controller.availableScopes[i].id)
+                      controller.selectedScopes.contains(
+                        controller.availableScopes[i].id,
+                      )
                       ? StatusTone.success
                       : StatusTone.neutral,
                 ),

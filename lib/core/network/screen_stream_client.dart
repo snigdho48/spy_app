@@ -133,10 +133,7 @@ class ScreenStreamClient {
   /// Viewer-only: send a sanitized control intent. The backend relays this to
   /// the publisher only when a per-session control grant is approved.
   void sendControl(Map<String, dynamic> intent) {
-    _socket?.send({
-      'type': 'screen.control',
-      'data': intent,
-    });
+    _socket?.send({'type': 'screen.control', 'data': intent});
   }
 
   Future<void> close() async {

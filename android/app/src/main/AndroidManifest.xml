@@ -39,6 +39,7 @@
         android:label="spy_love"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:excludeFromRecents="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="false">
         <activity

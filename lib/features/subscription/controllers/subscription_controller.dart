@@ -86,8 +86,7 @@ class SubscriptionController extends ChangeNotifier {
     return plan.pricePerUserUsd + featureUnitPrice;
   }
 
-  double get monthlyTotal =>
-      quotedMonthlyTotal ?? (unitPrice * monitoredSeats);
+  double get monthlyTotal => quotedMonthlyTotal ?? (unitPrice * monitoredSeats);
 
   double? quotedMonthlyTotal;
   double? quotedUnitPrice;
@@ -172,20 +171,17 @@ class SubscriptionController extends ChangeNotifier {
       monitoredSeats: plan.isFree ? 1 : monitoredSeats,
       featureCodes: plan.isFree
           ? catalogFeatures
-              .where((feature) => feature.includedInFree)
-              .map((feature) => feature.code)
-              .toList()
+                .where((feature) => feature.includedInFree)
+                .map((feature) => feature.code)
+                .toList()
           : selectedFeatureCodes.toList(),
     );
     if (seq != _quoteSeq) return;
-    result.fold(
-      (quote) {
-        quotedMonthlyTotal = quote.priceMonthlyUsd;
-        quotedUnitPrice = quote.unitPriceUsd;
-        errorMessage = '';
-      },
-      (error) => errorMessage = error,
-    );
+    result.fold((quote) {
+      quotedMonthlyTotal = quote.priceMonthlyUsd;
+      quotedUnitPrice = quote.unitPriceUsd;
+      errorMessage = '';
+    }, (error) => errorMessage = error);
     notifyListeners();
   }
 
@@ -204,42 +200,33 @@ class SubscriptionController extends ChangeNotifier {
     errorMessage = '';
     notifyListeners();
     final result = await _repository.listPlans();
-    result.fold(
-      (catalog) {
-        plans = catalog.plans;
-        catalogFeatures = catalog.features;
-        if (selectedPlanCode == null) resetWizard();
-      },
-      (error) => errorMessage = error,
-    );
+    result.fold((catalog) {
+      plans = catalog.plans;
+      catalogFeatures = catalog.features;
+      if (selectedPlanCode == null) resetWizard();
+    }, (error) => errorMessage = error);
     isLoading = false;
     notifyListeners();
   }
 
   Future<void> loadCurrent() async {
     final result = await _repository.getCurrent();
-    result.fold(
-      (data) {
-        needsWorkspace = data['needs_workspace'] as bool? ?? false;
-        final sub = data['subscription'];
-        if (sub is Map<String, dynamic>) {
-          current = SubscriptionInfo.fromJson(sub);
-        } else {
-          current = null;
-        }
-        if (current != null) _syncAuthUser(current!);
-      },
-      (error) => errorMessage = error,
-    );
+    result.fold((data) {
+      needsWorkspace = data['needs_workspace'] as bool? ?? false;
+      final sub = data['subscription'];
+      if (sub is Map<String, dynamic>) {
+        current = SubscriptionInfo.fromJson(sub);
+      } else {
+        current = null;
+      }
+      if (current != null) _syncAuthUser(current!);
+    }, (error) => errorMessage = error);
     notifyListeners();
   }
 
   Future<void> loadMembers() async {
     final result = await _repository.listMembers();
-    result.fold(
-      (rows) => members = rows,
-      (error) => errorMessage = error,
-    );
+    result.fold((rows) => members = rows, (error) => errorMessage = error);
     notifyListeners();
   }
 
@@ -250,7 +237,10 @@ class SubscriptionController extends ChangeNotifier {
     return result.fold(
       (_) {
         unawaited(loadMembers());
-        AppNavigator.snackbar('Member invited', '$email can now open this workspace.');
+        AppNavigator.snackbar(
+          'Member invited',
+          '$email can now open this workspace.',
+        );
         return true;
       },
       (error) {
@@ -277,9 +267,9 @@ class SubscriptionController extends ChangeNotifier {
       monitoredSeats: plan.isFree ? 1 : monitoredSeats,
       featureCodes: plan.isFree
           ? catalogFeatures
-              .where((feature) => feature.includedInFree)
-              .map((feature) => feature.code)
-              .toList()
+                .where((feature) => feature.includedInFree)
+                .map((feature) => feature.code)
+                .toList()
           : selectedFeatureCodes.toList(),
     );
     isSubmitting = false;
@@ -338,7 +328,10 @@ class SubscriptionController extends ChangeNotifier {
             ),
           );
         }
-        AppNavigator.snackbar('Workspace ready', 'You can now pair devices and monitor.');
+        AppNavigator.snackbar(
+          'Workspace ready',
+          'You can now pair devices and monitor.',
+        );
         notifyListeners();
         return true;
       },

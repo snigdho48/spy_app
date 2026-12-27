@@ -374,7 +374,8 @@ class _DevicePreview extends StatelessWidget {
       if (networkish) {
         return ConnectionErrorState(onRetry: controller.loadDevices);
       }
-      final billingEnded = msg.toLowerCase().contains('trial has ended') ||
+      final billingEnded =
+          msg.toLowerCase().contains('trial has ended') ||
           msg.toLowerCase().contains('package has expired') ||
           msg.toLowerCase().contains('subscription is inactive');
       if (billingEnded) {

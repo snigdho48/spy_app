@@ -156,10 +156,7 @@ class _LiveScreenTabState extends State<LiveScreenTab> {
             const Positioned(
               top: 12,
               right: 12,
-              child: _StatusBanner(
-                icon: Icons.touch_app,
-                label: 'Control on',
-              ),
+              child: _StatusBanner(icon: Icons.touch_app, label: 'Control on'),
             ),
         ],
       );
@@ -181,9 +178,9 @@ class _LiveScreenTabState extends State<LiveScreenTab> {
         Icons.hourglass_top,
         controller.slowWait
             ? 'Still waiting for the first frame. The paired device may be '
-                'offline or sitting on the system screen-capture prompt.'
+                  'offline or sitting on the system screen-capture prompt.'
             : 'Connected. Waiting for the paired device to start sending '
-                'the screen\u2026',
+                  'the screen\u2026',
       ),
       LiveScreenStatus.live => (Icons.cast_connected, 'Live'),
       LiveScreenStatus.ended => (

@@ -70,7 +70,9 @@ class SubscriptionInfo {
       paidExpired: json['paid_expired'] as bool? ?? false,
       paymentRequired: json['payment_required'] as bool? ?? false,
       pendingPayment: json['pending_payment'] is Map<String, dynamic>
-          ? PendingPayment.fromJson(json['pending_payment'] as Map<String, dynamic>)
+          ? PendingPayment.fromJson(
+              json['pending_payment'] as Map<String, dynamic>,
+            )
           : null,
     );
   }
@@ -145,7 +147,8 @@ class SubscriptionPlan {
   bool get isFree => code == 'free' || pricePerUserUsd == 0;
 
   factory SubscriptionPlan.fromJson(Map<String, dynamic> json) {
-    final perUser = (json['price_per_user_usd'] as num?)?.toDouble() ??
+    final perUser =
+        (json['price_per_user_usd'] as num?)?.toDouble() ??
         (json['price_monthly_usd'] as num).toDouble();
     return SubscriptionPlan(
       code: json['code'] as String,
@@ -190,10 +193,7 @@ class PackageFeature {
 }
 
 class PackageCatalog {
-  const PackageCatalog({
-    required this.plans,
-    required this.features,
-  });
+  const PackageCatalog({required this.plans, required this.features});
 
   final List<SubscriptionPlan> plans;
   final List<PackageFeature> features;

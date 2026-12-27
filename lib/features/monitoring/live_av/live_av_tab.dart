@@ -153,9 +153,9 @@ class _LiveAvTabState extends State<LiveAvTab> {
         Icons.hourglass_top,
         c.slowWait
             ? 'Still waiting. The paired device may be offline, or camera/mic '
-                'permission may have been denied on that phone.'
+                  'permission may have been denied on that phone.'
             : 'Connected. Waiting for the paired device to start the camera '
-                'or microphone\u2026',
+                  'or microphone\u2026',
       ),
       LiveAvStatus.live => (
         Icons.hearing,
@@ -244,7 +244,7 @@ class _LiveAvTabState extends State<LiveAvTab> {
                       ? 'Waiting for media\u2026'
                       : c.cameraEnabled
                       ? 'Live \u2022 ${c.facing} \u2022 ${c.frameCount} frames'
-                          '${c.micEnabled ? ' \u2022 ${c.audioChunks} audio' : ''}'
+                            '${c.micEnabled ? ' \u2022 ${c.audioChunks} audio' : ''}'
                       : 'Live \u2022 ${c.audioChunks} audio',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

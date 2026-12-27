@@ -16,24 +16,27 @@ void main() {
     expect(session.controlStatus, 'none');
   });
 
-  test('fromPendingResponse reads the results list the backend actually returns', () {
-    final session = ScreenShareSession.fromPendingResponse({
-      'results': [
-        {
-          'id': 'sess-9',
-          'device_id': 'dev-2',
-          'status': 'active',
-          'ws_url': 'ws/v1/screen/sess-9/',
-          'control_status': 'requested',
-          'requested_by_email': 'monitor@example.com',
-        },
-      ],
-    });
-    expect(session, isNotNull);
-    expect(session!.id, 'sess-9');
-    expect(session.controlRequested, isTrue);
-    expect(session.requestedByEmail, 'monitor@example.com');
-  });
+  test(
+    'fromPendingResponse reads the results list the backend actually returns',
+    () {
+      final session = ScreenShareSession.fromPendingResponse({
+        'results': [
+          {
+            'id': 'sess-9',
+            'device_id': 'dev-2',
+            'status': 'active',
+            'ws_url': 'ws/v1/screen/sess-9/',
+            'control_status': 'requested',
+            'requested_by_email': 'monitor@example.com',
+          },
+        ],
+      });
+      expect(session, isNotNull);
+      expect(session!.id, 'sess-9');
+      expect(session.controlRequested, isTrue);
+      expect(session.requestedByEmail, 'monitor@example.com');
+    },
+  );
 
   test('fromPendingResponse returns null for an empty results list', () {
     expect(ScreenShareSession.fromPendingResponse({'results': []}), isNull);

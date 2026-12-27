@@ -722,7 +722,6 @@ class _FakeSubscriptions extends Fake implements SubscriptionController {
   @override
   Future<void> loadCurrent() async {}
 
-  @override
   Future<bool> subscribe(String planCode) async => true;
 
   @override

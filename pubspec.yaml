@@ -1,7 +1,7 @@
 name: spy_love
 description: Consent-based device monitoring platform.
 publish_to: 'none'
-version: 1.0.1+6
+version: 1.0.2+7
 
 environment:
   sdk: ^3.12.1
@@ -42,9 +42,10 @@ dependencies:
   url_launcher: ^6.3.2
   google_fonts: ^8.2.1
   share_plus: ^13.3.1
+  flutter_local_notifications: ^23.2.0
 
   # In-app self-update for sideloaded GitHub APKs (app is not on Play Store).
-  package_info_plus: ^10.0.0
+  package_info_plus: ^10.2.2
   device_info_plus: ^13.3.0
   open_filex: ^4.5.0
   path_provider: ^2.1.4

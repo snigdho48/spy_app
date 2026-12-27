@@ -62,7 +62,9 @@ class PairingController extends ChangeNotifier {
   List<ConsentScope> get availableScopes {
     final allowed = _auth.user?.subscription?.features ?? const <String>[];
     if (allowed.isEmpty) return const <ConsentScope>[];
-    return ConsentScope.all.where((scope) => allowed.contains(scope.id)).toList();
+    return ConsentScope.all
+        .where((scope) => allowed.contains(scope.id))
+        .toList();
   }
 
   int get selectedAllowedCount {
